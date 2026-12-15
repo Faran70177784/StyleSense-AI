@@ -1,0 +1,13 @@
+# StyleSense AI — Bug & Remediation Tracker
+
+| ID | Severity | Description | Status | Resolution |
+|---|---|---|---|---|
+| BUG-01 | High | Cloudinary images were uploaded with public delivery URLs exposed to clients | **RESOLVED** | Switched to `type: "authenticated"` and owner-verified streaming proxy `GET /api/images/[kind]/[id]` (`Cache-Control: private, no-store`). |
+| BUG-02 | Critical | `consentStore` defaulted to `true`; upload API trusted client `consentConfirmed` without persisted `ConsentRecord` | **RESOLVED** | All consent flags default to `false`; `POST /api/uploads` requires server-persisted `consentId` (`403`); `POST /api/tryon` enforces active `externalGenerativePreview` consent (`403`). |
+| BUG-03 | High | Cloudinary deletion errors were swallowed while returning `{ deleted: true }` | **RESOLVED** | `deleteCloudinaryImage` returns explicit `{ ok, error }`; `lib/deletion-queue.ts` retries once and queues failures in `PendingDeletion`, returning HTTP `202` + `pending_retry`. |
+| BUG-04 | High | Borderline geometric face-shape cases received inflated heuristic confidence (`0.92`) | **RESOLVED** | Reworked `lib/face-shape.ts` to combine centroid distance decay + relative separation margin; `EV-05` dropped to `0.70` and 4 borderline cases now honestly return `inconclusive`. |
+| BUG-05 | High | Hair length was inferred from hair-mask coverage; unknown texture/density defaulted to wavy/medium; beard presence inferred from preferences | **RESOLVED** | Created `lib/hair-profile.ts`; separated `cvObservations` from `userProvidedPreferences`; unknown traits stay `"unknown"` and score neutrally in `lib/recommender.ts`. |
+| BUG-06 | High | Daily analysis quota was displayed but never incremented/enforced; rate limiter failed open | **RESOLVED** | Added atomic MongoDB `$inc` `consumeAtomicDailyQuota` + fail-closed `checkPersistentRateLimit` across login, register, face analysis, recommendations, and try-on. |
+| BUG-07 | Medium | `middleware.ts` checked cookie presence only, allowing fabricated cookies to reach protected layouts | **RESOLVED** | `app/(protected)/layout.tsx` now verifies `await getCurrentUser()` server-side and redirects fabricated cookies to `/login` (verified in `test:smoke`). |
+| BUG-08 | Medium | Duplicated generic Unsplash portraits were reused across unrelated styles | **RESOLVED** | Replaced all 27 entries with clearly labelled local neutral SVG placeholders (`/images/placeholders/*.svg`). |
+| BUG-09 | Low | UTF-8 en-dash mojibake (`3â€“5 mm`) appeared in `lib/style-catalogue-data.ts` after PowerShell file rewrite | **RESOLVED** | Restored clean UTF-8 encoding via Node script. |

@@ -1,0 +1,57 @@
+import mongoose, { Schema, type Document, type Model, type Types } from "mongoose";
+
+export interface IBarberCard extends Document {
+  userId: Types.ObjectId;
+  sessionId?: Types.ObjectId;
+  hairstyleId?: Types.ObjectId;
+  beardStyleId?: Types.ObjectId;
+  title: string;
+  hairstyleName: string;
+  beardStyleName?: string;
+  faceShapeEstimate?: string;
+  hairCharacteristics?: string;
+  preferredLength?: string;
+  maintenanceLevel?: string;
+  topStyle: string;
+  topLength: string;
+  sideStyle: string;
+  fadeType: string;
+  backStyle: string;
+  beardDetails?: string;
+  stylingInstructions: string;
+  barberNotes?: string;
+  referenceImageUrl?: string;
+  createdAt: Date;
+}
+
+const BarberCardSchema = new Schema<IBarberCard>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    sessionId: { type: Schema.Types.ObjectId, ref: "AnalysisSession" },
+    hairstyleId: { type: Schema.Types.ObjectId, ref: "Style" },
+    beardStyleId: { type: Schema.Types.ObjectId, ref: "Style" },
+    title: { type: String, required: true, trim: true, maxlength: 120 },
+    hairstyleName: { type: String, required: true, trim: true },
+    beardStyleName: { type: String, trim: true },
+    faceShapeEstimate: { type: String, trim: true },
+    hairCharacteristics: { type: String, trim: true },
+    preferredLength: { type: String, trim: true },
+    maintenanceLevel: { type: String, trim: true },
+    topStyle: { type: String, required: true },
+    topLength: { type: String, required: true },
+    sideStyle: { type: String, required: true },
+    fadeType: { type: String, required: true },
+    backStyle: { type: String, required: true },
+    beardDetails: { type: String },
+    stylingInstructions: { type: String, required: true },
+    barberNotes: { type: String, maxlength: 500 },
+    referenceImageUrl: { type: String },
+  },
+  { timestamps: true }
+);
+
+BarberCardSchema.index({ userId: 1, createdAt: -1 });
+
+export const BarberCard: Model<IBarberCard> =
+  (mongoose.models.BarberCard as Model<IBarberCard>) ||
+  mongoose.model<IBarberCard>("BarberCard", BarberCardSchema);

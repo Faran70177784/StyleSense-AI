@@ -1,0 +1,307 @@
+import { z } from "zod";
+
+export const GroomingCategoryEnum = z.enum(["men_hair_beard", "women_hair"]);
+export const StyleCategoryEnum = z.enum(["men_hair", "women_hair", "beard"]);
+export const MaintenanceLevelEnum = z.enum(["low", "medium", "high"]);
+export const StyleVibeEnum = z.enum(["classic", "modern", "casual", "bold", "professional"]);
+export const BeardPreferenceEnum = z.enum(["none", "stubble", "short", "medium", "full", "open"]);
+export const FaceShapeEnum = z.enum(["oval", "round", "square", "oblong", "heart", "diamond"]);
+export const HairTextureEnum = z.enum(["straight", "wavy", "curly", "coily"]);
+export const HairLengthEnum = z.enum(["short", "medium", "long"]);
+export const HairDensityEnum = z.enum(["thin", "medium", "thick"]);
+
+export const RegisterSchema = z.object({
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
+  email: z.string().trim().email("Please enter a valid email address").toLowerCase(),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(100, "Password is too long"),
+  groomingCategory: GroomingCategoryEnum.default("men_hair_beard"),
+});
+
+export const LoginSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address").toLowerCase(),
+  password: z.string().min(1, "Password is required"),
+});
+
+export const UpdateProfileSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  photoConsentAccepted: z.boolean().optional(),
+  preferences: z
+    .object({
+      groomingCategory: GroomingCategoryEnum.optional(),
+      preferredLength: z.enum(["short", "medium", "long", "open"]).optional(),
+      hairTexture: z.enum(["straight", "wavy", "curly", "coily", "unknown"]).optional(),
+      hairDensity: z.enum(["thin", "medium", "thick", "unknown"]).optional(),
+      maintenanceLevel: MaintenanceLevelEnum.optional(),
+      styleVibe: StyleVibeEnum.optional(),
+      beardPreference: BeardPreferenceEnum.optional(),
+      desiredOutcome: z.string().trim().max(200).optional(),
+      onboardingCompleted: z.boolean().optional(),
+      preferredLanguage: z.string().trim().min(2).max(10).optional(),
+    })
+    .optional(),
+});
+
+export const ContactSchema = z.object({
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
+  email: z.string().trim().email("Please enter a valid email address").toLowerCase(),
+  subject: z.string().trim().min(3, "Subject must be at least 3 characters").max(120),
+  message: z.string().trim().min(10, "Message must be at least 10 characters").max(2000),
+});
+
+export const ConsentSchema = z.object({
+  sessionId: z.string().optional(),
+  processForAnalysis: z.boolean(),
+  storeImageForHistory: z.boolean().default(false),
+  externalGenerativePreview: z.boolean().default(false),
+  academicEvaluationUse: z.boolean().default(false),
+});
+
+export const BarberCardSchema = z.object({
+  sessionId: z.string().optional(),
+  hairstyleId: z.string().optional(),
+  hairstyleName: z.string().trim().min(2).max(100),
+  beardStyleName: z.string().trim().max(100).optional(),
+  faceShapeEstimate: z.string().trim().max(40).optional(),
+  hairCharacteristics: z.string().trim().max(240).optional(),
+  preferredLength: z.string().trim().max(40).optional(),
+  maintenancePreference: z.string().trim().max(40).optional(),
+  topStyle: z.string().trim().min(2).max(200),
+  topLength: z.string().trim().min(1).max(120),
+  sideStyle: z.string().trim().min(2).max(200),
+  fadeType: z.string().trim().min(1).max(120),
+  backStyle: z.string().trim().min(2).max(200),
+  beardDetails: z.string().trim().max(300).optional(),
+  stylingInstructions: z.string().trim().min(5).max(800),
+  barberNotes: z.string().trim().max(400).optional(),
+  referenceImageUrl: z.string().trim().max(500).optional(),
+});
+
+export const AdminStyleSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .regex(/^[a-z0-9-]+$/, "Slug must contain lowercase letters, numbers, and hyphens only"),
+  name: z.string().trim().min(2).max(100),
+  category: StyleCategoryEnum,
+  description: z.string().trim().min(10).max(500),
+  referenceImageUrl: z.string().trim().min(1).max(500),
+  suitableFaceShapes: z.array(FaceShapeEnum).min(1),
+  suitableTextures: z.array(HairTextureEnum).min(1),
+  suitableLengths: z.array(HairLengthEnum).min(1),
+  suitableDensities: z.array(HairDensityEnum).min(1),
+  maintenanceLevel: MaintenanceLevelEnum,
+  stylingDifficulty: z.enum(["easy", "moderate", "advanced"]).default("moderate"),
+  groomingFrequency: z.string().trim().max(120).optional(),
+  potentialLimitations: z.string().trim().max(300).optional(),
+  styleVibes: z.array(StyleVibeEnum).min(1),
+  pairedBeardSlugs: z.array(z.string().trim()).default([]),
+  inpaintingPromptHint: z.string().trim().min(5).max(300),
+  barberSpec: z.object({
+    topStyle: z.string().trim().min(2).max(200),
+    topLength: z.string().trim().min(1).max(120),
+    sideStyle: z.string().trim().min(2).max(200),
+    fadeType: z.string().trim().min(1).max(120),
+    backStyle: z.string().trim().min(2).max(200),
+    beardDetails: z.string().trim().max(300).optional(),
+    stylingInstructions: z.string().trim().min(5).max(800),
+  }),
+});
+
+export const SaveStyleSchema = z.object({
+  styleId: z.string().min(1, "styleId is required"),
+  sessionId: z.string().optional(),
+  notes: z.string().trim().max(300, "Notes must be under 300 characters").optional(),
+});
+
+export const FeedbackSchema = z.object({
+  sessionId: z.string().min(1, "sessionId is required"),
+  targetType: z.enum(["face_analysis", "hair_analysis", "recommendation", "tryon"]),
+  wasAccurate: z.boolean(),
+  comment: z.string().trim().max(500, "Comment must be under 500 characters").optional(),
+});
+
+export const UpdateAnalysisCorrectionSchema = z.object({
+  confirmedFaceShape: FaceShapeEnum.optional(),
+  confirmedHair: z
+    .object({
+      hairTexture: z.enum(["straight", "wavy", "curly", "coily", "unknown"]).optional(),
+      hairLength: z.enum(["short", "medium", "long", "unknown"]).optional(),
+      hairDensity: z.enum(["thin", "medium", "thick", "unknown"]).optional(),
+      beardPresence: z.union([z.boolean(), z.literal("unknown")]).optional(),
+      beardLength: z.enum(["none", "stubble", "short", "medium", "full", "unknown"]).optional(),
+    })
+    .optional(),
+});
+
+export const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB (safely below Vercel Hobby 4.5 MB body cap)
+export const MIN_IMAGE_DIMENSION = 256;
+
+export const FaceAnalysisRequestSchema = z.object({
+  sessionId: z.string().min(1, "sessionId is required"),
+  boundingBox: z
+    .object({
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      width: z.number().min(0.01).max(1),
+      height: z.number().min(0.01).max(1),
+    })
+    .optional(),
+  qualityChecks: z.object({
+    faceCount: z.number().int().min(0).max(10),
+    yawDeg: z.number().min(-90).max(90),
+    pitchDeg: z.number().min(-90).max(90),
+    brightnessScore: z.number().min(0).max(1),
+    sharpnessScore: z.number().min(0).max(10000).optional(),
+    imageWidth: z.number().int().min(1),
+    imageHeight: z.number().int().min(1),
+    faceBoxCoverage: z.number().min(0).max(1),
+  }),
+  ratios: z.object({
+    lengthToWidth: z.number().min(0.7).max(2.5),
+    foreheadToJaw: z.number().min(0.6).max(2.0),
+    cheekboneToJaw: z.number().min(0.6).max(2.0),
+    chinAngleDeg: z.number().min(60).max(175),
+  }),
+});
+
+export const HairAnalysisRequestSchema = z.object({
+  sessionId: z.string().min(1, "sessionId is required"),
+  segmentationCoverage: z.number().min(0).max(1).default(0),
+});
+
+export const HairBeardAIOutputSchema = z.object({
+  hairTexture: HairTextureEnum,
+  hairLength: HairLengthEnum,
+  hairDensity: HairDensityEnum,
+  currentColor: z.string().trim().min(2).max(40),
+  beardPresence: z.boolean(),
+  beardLength: z.enum(["none", "stubble", "short", "medium", "full"]),
+  beardCoverage: z.enum(["none", "patchy", "moderate", "full"]).default("none"),
+  confidence: z.number().min(0).max(1),
+  uncertaintyNote: z.string().trim().max(240).optional(),
+});
+
+export type HairBeardAIOutput = z.infer<typeof HairBeardAIOutputSchema>;
+
+/**
+ * Verifies image magic bytes so renamed non-image files (e.g. .pdf/.svg/.exe) are rejected.
+ */
+export function hasValidImageMagicBytes(buffer: Buffer): boolean {
+  if (buffer.length < 12) return false;
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return true;
+  // PNG: 89 50 4E 47
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+    return true;
+  }
+  // WebP: RIFF....WEBP
+  const riff = buffer.subarray(0, 4).toString("ascii");
+  const webp = buffer.subarray(8, 12).toString("ascii");
+  if (riff === "RIFF" && webp === "WEBP") return true;
+  return false;
+}
+
+/**
+ * Reads image width & height directly from PNG, JPEG, or WebP headers without native dependencies.
+ * Returns null if the buffer is corrupted or truncated.
+ */
+export function getImageDimensionsFromBuffer(
+  buffer: Buffer
+): { width: number; height: number } | null {
+  try {
+    if (buffer.length < 24) return null;
+
+    // PNG: width at bytes 16..19, height at 20..23 (big-endian)
+    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+      const width = buffer.readUInt32BE(16);
+      const height = buffer.readUInt32BE(20);
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+
+    // JPEG: scan SOF0/SOF1/SOF2 markers (FF C0, FF C1, FF C2)
+    if (buffer[0] === 0xff && buffer[1] === 0xd8) {
+      let offset = 2;
+      while (offset + 9 < buffer.length) {
+        if (buffer[offset] !== 0xff) break;
+        const marker = buffer[offset + 1];
+        if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+          const height = buffer.readUInt16BE(offset + 5);
+          const width = buffer.readUInt16BE(offset + 7);
+          return width > 0 && height > 0 ? { width, height } : null;
+        }
+        if (marker === 0xd9 || marker === 0xda) break;
+        const segLen = buffer.readUInt16BE(offset + 2);
+        if (segLen < 2) break;
+        offset += 2 + segLen;
+      }
+      return null;
+    }
+
+    // WebP: VP8X / VP8L / VP8
+    if (
+      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    ) {
+      const chunk = buffer.subarray(12, 16).toString("ascii");
+      if (chunk === "VP8X" && buffer.length >= 30) {
+        const width = 1 + buffer.readUIntLE(24, 3);
+        const height = 1 + buffer.readUIntLE(27, 3);
+        return { width, height };
+      }
+      if (chunk === "VP8 " && buffer.length >= 30) {
+        const width = buffer.readUInt16LE(26) & 0x3fff;
+        const height = buffer.readUInt16LE(28) & 0x3fff;
+        return width > 0 && height > 0 ? { width, height } : null;
+      }
+      if (chunk === "VP8L" && buffer.length >= 25) {
+        const bits = buffer.readUInt32LE(21);
+        const width = (bits & 0x3fff) + 1;
+        const height = ((bits >> 14) & 0x3fff) + 1;
+        return { width, height };
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export const MAX_BASE64_IMAGE_CHARS = Math.ceil((MAX_UPLOAD_BYTES * 4) / 3) + 256;
+
+export function decodeAndValidateBase64Image(
+  dataUrlOrBase64: string
+): { ok: true; buffer: Buffer; width: number; height: number } | { ok: false; error: string } {
+  if (!dataUrlOrBase64 || dataUrlOrBase64.length > MAX_BASE64_IMAGE_CHARS) {
+    return { ok: false, error: "Encoded image payload exceeds maximum allowed size." };
+  }
+  const cleaned = dataUrlOrBase64.includes(",")
+    ? dataUrlOrBase64.split(",")[1]
+    : dataUrlOrBase64;
+  if (!/^[A-Za-z0-9+/=\s]+$/.test(cleaned)) {
+    return { ok: false, error: "Image payload is not valid base64." };
+  }
+  const buffer = Buffer.from(cleaned, "base64");
+  if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+    return { ok: false, error: "Decoded image size is invalid or exceeds 4 MB." };
+  }
+  if (!hasValidImageMagicBytes(buffer)) {
+    return { ok: false, error: "Decoded payload is not a valid JPG, PNG, or WebP image." };
+  }
+  const dims = getImageDimensionsFromBuffer(buffer);
+  if (!dims || dims.width < 64 || dims.height < 64) {
+    return { ok: false, error: "Decoded image header is corrupted or dimensions are too small." };
+  }
+  return { ok: true, buffer, width: dims.width, height: dims.height };
+}

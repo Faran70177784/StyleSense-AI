@@ -1,0 +1,69 @@
+import { NextResponse } from "next/server";
+import { connectDB, isDatabaseConfigured } from "@/lib/db";
+import { Style } from "@/models/Style";
+import { SEED_STYLES } from "@/lib/style-catalogue-data";
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const category = searchParams.get("category");
+    const faceShape = searchParams.get("faceShape");
+    const texture = searchParams.get("texture");
+    const maintenance = searchParams.get("maintenance");
+    const q = searchParams.get("q")?.trim().toLowerCase() ?? "";
+
+    // If DB is not yet configured in local dev, serve the curated catalogue read-only
+    if (!isDatabaseConfigured()) {
+      const filtered = SEED_STYLES.filter((s) => {
+        if (category && category !== "all" && s.category !== category) return false;
+        if (faceShape && faceShape !== "all" && !s.suitableFaceShapes.includes(faceShape)) {
+          return false;
+        }
+        if (texture && texture !== "all" && !s.suitableTextures.includes(texture)) return false;
+        if (maintenance && maintenance !== "all" && s.maintenanceLevel !== maintenance) return false;
+        if (
+          q &&
+          !s.name.toLowerCase().includes(q) &&
+          !s.description.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      }).map((s) => ({ ...s, _id: s.slug }));
+
+      return NextResponse.json({ styles: filtered, source: "static_catalogue" });
+    }
+
+    await connectDB();
+
+    // Auto-seed curated catalogue on first request against an empty MongoDB database
+    const existingCount = await Style.countDocuments();
+    if (existingCount === 0) {
+      await Style.insertMany(SEED_STYLES);
+    }
+
+    const filter: Record<string, unknown> = {};
+    if (category && category !== "all") filter.category = category;
+    if (faceShape && faceShape !== "all") filter.suitableFaceShapes = faceShape;
+    if (texture && texture !== "all") filter.suitableTextures = texture;
+    if (maintenance && maintenance !== "all") filter.maintenanceLevel = maintenance;
+    if (q) {
+      filter.$or = [
+        { name: { $regex: q, $options: "i" } },
+        { description: { $regex: q, $options: "i" } },
+      ];
+    }
+
+    const styles = await Style.find(filter).sort({ category: 1, name: 1 }).lean();
+    return NextResponse.json({
+      styles: styles.map((s) => ({ ...s, _id: s._id.toString() })),
+      source: "mongodb",
+    });
+  } catch (err) {
+    console.error("GET /api/catalogue error:", err);
+    return NextResponse.json(
+      { error: "Unable to load style catalogue.", code: "INTERNAL_ERROR" },
+      { status: 500 }
+    );
+  }
+}
