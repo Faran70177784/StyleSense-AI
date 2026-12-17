@@ -104,6 +104,15 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
   }, [mode, subCategory, faceShape, maintenance, q, reloadKey]);
 
   useEffect(() => {
+    if (!detailStyle) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDetailStyle(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [detailStyle]);
+
+  useEffect(() => {
     if (authStatus !== "authenticated") return;
     fetch("/api/saved")
       .then((r) => (r.ok ? r.json() : null))
@@ -303,6 +312,64 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
           </div>
         </section>
 
+        {(q.trim() ||
+          faceShape !== "all" ||
+          maintenance !== "all" ||
+          (mode === "hairstyles" && subCategory !== "all_hair")) && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-medium text-[#5F5E57]">Active filters:</span>
+            {q.trim() && (
+              <button
+                type="button"
+                onClick={() => setQ("")}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-white px-3 py-1 font-medium text-[#20211F] hover:border-[#B69A70]"
+              >
+                Search: &ldquo;{q.trim()}&rdquo; <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+            {mode === "hairstyles" && subCategory !== "all_hair" && (
+              <button
+                type="button"
+                onClick={() => setSubCategory("all_hair")}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-white px-3 py-1 font-medium text-[#20211F] hover:border-[#B69A70]"
+              >
+                {formatLabel(subCategory)} <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+            {faceShape !== "all" && (
+              <button
+                type="button"
+                onClick={() => setFaceShape("all")}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-white px-3 py-1 font-medium text-[#20211F] hover:border-[#B69A70]"
+              >
+                Shape: {formatLabel(faceShape)} <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+            {maintenance !== "all" && (
+              <button
+                type="button"
+                onClick={() => setMaintenance("all")}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-white px-3 py-1 font-medium text-[#20211F] hover:border-[#B69A70]"
+              >
+                Upkeep: {formatLabel(maintenance)} <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setQ("");
+                setFaceShape("all");
+                setMaintenance("all");
+                setSubCategory(mode === "beards" ? "beard" : "all_hair");
+                setSortBy("default");
+              }}
+              className="ml-1 font-semibold text-[#737A66] underline underline-offset-2 hover:text-[#20211F]"
+            >
+              Reset all
+            </button>
+          </div>
+        )}
+
         {saveMessage && (
           <div
             role="status"
@@ -366,7 +433,7 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
               return (
                 <article
                   key={style._id}
-                  className="flex flex-col overflow-hidden rounded-2xl border border-[#E7E3DA] bg-white transition hover:border-[#B69A70]/70 hover:shadow-sm"
+                  className="flex flex-col overflow-hidden rounded-2xl border border-[#E7E3DA] bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B69A70]/80 hover:shadow-md"
                 >
                   <div className="relative h-44 w-full border-b border-[#E7E3DA] bg-[#F7F5F0]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}

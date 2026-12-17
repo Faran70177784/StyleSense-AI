@@ -5,7 +5,7 @@
   --surface: #ffffff;
   --surface-subtle: #f1eee7;
   --ink: #20211f;
-  --muted: #77766f;
+  --muted: #5f5e57;
   --champagne: #b69a70;
   --olive: #737a66;
   --dark-surface: #242521;
@@ -53,17 +53,25 @@ body {
   }
 }
 
-/* Clean print layout so Barber & Salon Reference Cards print without page chrome */
+/* Clean single-page print isolation so Barber Reference Cards print without page chrome or underlying pages */
 @media print {
+  @page {
+    margin: 12mm;
+  }
   body {
     background: #ffffff !important;
     color: #000000 !important;
+  }
+  body:has(.print-barber-backdrop) > :not(.print-barber-backdrop) {
+    display: none !important;
   }
   .print-hide {
     display: none !important;
   }
   .print-barber-backdrop {
     position: static !important;
+    inset: auto !important;
+    display: block !important;
     background: #ffffff !important;
     padding: 0 !important;
     backdrop-filter: none !important;
@@ -71,7 +79,10 @@ body {
   .print-barber-card {
     max-height: none !important;
     max-width: 100% !important;
+    overflow: visible !important;
     box-shadow: none !important;
     border: 1px solid #d4cfc4 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

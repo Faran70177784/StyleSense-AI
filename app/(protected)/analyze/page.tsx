@@ -519,9 +519,9 @@ export default function AnalyzeUploadPage() {
           )}
         </button>
 
-        <p className="flex items-center justify-center gap-1.5 text-[11px] text-[#77766F]">
+        <p className="flex items-center justify-center gap-1.5 text-[11px] text-[#5F5E57]">
           <ShieldCheck className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
-          Landmarks run locally via MediaPipe WASM · Photos are never sent to Gemini Free Tier.
+          On-device vision analysis runs privately in your browser — portraits are never sent to Gemini Free Tier.
         </p>
       </form>
     </div>

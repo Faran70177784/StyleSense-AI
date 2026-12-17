@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export function BeforeAfterSlider({
   beforeUrl,
@@ -14,16 +14,48 @@ export function BeforeAfterSlider({
   afterLabel?: string;
 }) {
   const [position, setPosition] = useState(50);
+  const [aspectRatio, setAspectRatio] = useState<number>(3 / 4);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const draggingRef = useRef(false);
+
+  function updateFromPointer(clientX: number) {
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100));
+    setPosition(Math.round(pct));
+  }
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-3xl border border-[#E7E3DA] bg-[#242521] select-none">
+      <div
+        ref={containerRef}
+        style={{ aspectRatio: String(aspectRatio) }}
+        onPointerDown={(e) => {
+          draggingRef.current = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          updateFromPointer(e.clientX);
+        }}
+        onPointerMove={(e) => {
+          if (!draggingRef.current) return;
+          updateFromPointer(e.clientX);
+        }}
+        onPointerUp={() => {
+          draggingRef.current = false;
+        }}
+        onPointerCancel={() => {
+          draggingRef.current = false;
+        }}
+        className="relative w-full max-h-[640px] cursor-ew-resize touch-none overflow-hidden rounded-3xl border border-[#E7E3DA] bg-[#1A1B18] select-none"
+      >
         {/* After Image (Full Background) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={afterUrl}
           alt={afterLabel}
-          className="absolute inset-0 h-full w-full object-cover"
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-contain"
         />
 
         {/* Before Image (Clipped to Slider Position) */}
@@ -35,29 +67,37 @@ export function BeforeAfterSlider({
           <img
             src={beforeUrl}
             alt={beforeLabel}
-            className="h-full w-full object-cover"
+            draggable={false}
+            onLoad={(e) => {
+              const img = e.currentTarget;
+              if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                const ratio = img.naturalWidth / img.naturalHeight;
+                setAspectRatio(Math.min(1.35, Math.max(0.55, ratio)));
+              }
+            }}
+            className="h-full w-full object-contain"
           />
         </div>
 
-        {/* Vertical Divider */}
+        {/* Vertical Divider & Draggable Handle */}
         <div
           className="pointer-events-none absolute inset-y-0 w-0.5 bg-[#F7F5F0] shadow-md"
           style={{ left: `${position}%` }}
         >
-          <div className="absolute -left-3.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7E3DA] bg-white text-[11px] font-bold text-[#20211F] shadow-md">
+          <div className="absolute -left-4 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#E7E3DA] bg-white text-xs font-bold text-[#20211F] shadow-md">
             ↔
           </div>
         </div>
 
-        <span className="absolute left-3 top-3 rounded-full bg-[#242521]/85 px-3 py-1 text-[11px] font-semibold text-[#F7F5F0]">
+        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-[#242521]/85 px-3 py-1 text-[11px] font-semibold text-[#F7F5F0]">
           {beforeLabel}
         </span>
-        <span className="absolute right-3 top-3 rounded-full bg-[#B69A70] px-3 py-1 text-[11px] font-semibold text-[#20211F]">
+        <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-[#B69A70] px-3 py-1 text-[11px] font-semibold text-[#20211F]">
           {afterLabel}
         </span>
       </div>
 
-      <label className="flex items-center gap-3 text-xs font-medium text-[#77766F]">
+      <label className="flex items-center gap-3 text-xs font-medium text-[#5F5E57]">
         <span>Before</span>
         <input
           type="range"
@@ -68,7 +108,7 @@ export function BeforeAfterSlider({
           aria-label="Before and after comparison slider"
           className="h-2 flex-1 cursor-pointer accent-[#242521]"
         />
-        <span>After</span>
+        <span>After ({position}%)</span>
       </label>
     </div>
   );

@@ -9,7 +9,6 @@ import {
   Bookmark,
   BookmarkCheck,
   ClipboardList,
-  Loader2,
   Scale,
   Sparkles,
   Wand2,
@@ -111,6 +110,15 @@ export default function RecommendationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, category]);
 
+  useEffect(() => {
+    if (!showCompare) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowCompare(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showCompare]);
+
   async function handleSave(styleId: string) {
     const res = await fetch("/api/saved", {
       method: "POST",
@@ -152,12 +160,12 @@ export default function RecommendationsPage() {
             Personalized Style Recommendations
           </h1>
           {explanationSource && (
-            <p className="mt-0.5 text-xs text-[#77766F]">
+            <p className="mt-0.5 text-xs text-[#5F5E57]">
               Explanation engine:{" "}
               <span className="font-semibold text-[#737A66]">
                 {explanationSource === "llm_grounded"
-                  ? "Grounded Gemini AI Explanations"
-                  : "Deterministic Multi-Factor Reasoning (Fallback Mode)"}
+                  ? "Grounded Gemini Style Explanations"
+                  : "Weighted Consultation Reasoning (Deterministic Engine)"}
               </span>
             </p>
           )}
@@ -219,9 +227,13 @@ export default function RecommendationsPage() {
       )}
 
       {loading ? (
-        <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-[#77766F]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#737A66]" aria-hidden="true" />
-          Ranking compatible styles &amp; generating explanations...
+        <div className="grid gap-5 md:grid-cols-2" aria-busy="true" aria-label="Loading recommendations">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-64 animate-pulse rounded-3xl border border-[#E7E3DA] bg-white"
+            />
+          ))}
         </div>
       ) : error ? (
         <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
@@ -374,9 +386,15 @@ export default function RecommendationsPage() {
 
           {beardRecs.length > 0 && (
             <section className="space-y-4">
-              <h2 className="font-display text-2xl font-semibold text-[#20211F]">
-                Coordinated Beard Recommendations
-              </h2>
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-[#20211F]">
+                  Coordinated Beard Recommendations
+                </h2>
+                <p className="mt-0.5 text-xs text-[#5F5E57]">
+                  Optional facial hair pairings balanced with your face proportions and top hairstyle
+                  match (even if currently clean-shaven).
+                </p>
+              </div>
               <div className="grid gap-4 md:grid-cols-3">
                 {beardRecs.map((b) => (
                   <article

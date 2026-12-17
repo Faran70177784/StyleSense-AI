@@ -9,7 +9,6 @@ import {
   Camera,
   ClipboardList,
   History,
-  Loader2,
   Scissors,
   ShieldCheck,
   Sparkles,
@@ -111,9 +110,28 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center gap-2.5 text-sm text-[#77766F]">
-        <Loader2 className="h-5 w-5 animate-spin text-[#737A66]" aria-hidden="true" />
-        Loading your personal consultation studio...
+      <div className="space-y-6" aria-busy="true" aria-label="Loading personal grooming studio">
+        <div className="h-36 animate-pulse rounded-3xl border border-[#E7E3DA] bg-[#242521]/90" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-28 animate-pulse rounded-2xl border border-[#E7E3DA] bg-white"
+            />
+          ))}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-20 animate-pulse rounded-2xl border border-[#E7E3DA] bg-white"
+            />
+          ))}
+        </div>
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="h-64 animate-pulse rounded-2xl border border-[#E7E3DA] bg-white lg:col-span-2" />
+          <div className="h-64 animate-pulse rounded-2xl border border-[#E7E3DA] bg-white" />
+        </div>
       </div>
     );
   }

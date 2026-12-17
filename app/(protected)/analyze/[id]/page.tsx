@@ -214,12 +214,12 @@ export default function AnalysisReviewPage() {
               </div>
             )}
             {hair && (
-              <p className="mt-3 text-center text-[11px] leading-relaxed text-[#77766F]">
-                CV Observation — Hair Region Coverage:{" "}
+              <p className="mt-3 text-center text-[11px] leading-relaxed text-[#5F5E57]">
+                On-Device Hair Region Observation:{" "}
                 <strong className="text-[#20211F]">
                   {Math.round(hair.segmentationCoverage * 100)}%
                 </strong>{" "}
-                of frame (mask region only; not used to guess hair length)
+                of frame (used only for colour preview boundaries, not haircut length guessing)
               </p>
             )}
           </div>
