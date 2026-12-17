@@ -4,17 +4,19 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  UploadCloud,
-  Camera,
-  ShieldCheck,
   AlertCircle,
+  Camera,
+  CheckCircle2,
   Loader2,
-  ScanFace,
-  Trash2,
   RefreshCw,
+  ScanFace,
+  ShieldCheck,
+  Trash2,
+  UploadCloud,
 } from "lucide-react";
 import { runClientFaceAndHairVision } from "@/lib/mediapipe-client";
 import { validateFaceQuality } from "@/lib/face-shape";
+import { AnalysisStepper } from "@/components/ui/AnalysisStepper";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
@@ -226,7 +228,7 @@ export default function AnalyzeUploadPage() {
 
       const sessionId: string = uploadData.sessionId;
 
-      // Step 3: Server-side Face Shape Estimation & Validation (treats client data as untrusted)
+      // Step 4: Server-side Face Shape Estimation & Validation (treats client data as untrusted)
       setStatusText("Validating measurements & computing facial proportions...");
       const faceRes = await fetch("/api/analysis/face", {
         method: "POST",
@@ -243,7 +245,7 @@ export default function AnalyzeUploadPage() {
         throw new Error(faceData.error || "Face analysis failed.");
       }
 
-      // Step 4: Privacy-safe hair characteristic profile (no photos sent to Gemini Free Tier)
+      // Step 5: Privacy-safe hair characteristic profile (no photos sent to Gemini Free Tier)
       setStatusText("Preparing hair & beard characteristic profile...");
       await fetch("/api/analysis/hair", {
         method: "POST",
@@ -263,51 +265,78 @@ export default function AnalyzeUploadPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
+      <AnalysisStepper currentStep={1} />
+
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">AI Face, Hair &amp; Beard Analysis</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#77766F]">
+          Guided Consultation
+        </p>
+        <h1 className="font-display mt-1 text-3xl font-semibold text-[#20211F]">
+          Face, Hair &amp; Beard Proportion Analysis
+        </h1>
+        <p className="mt-1 text-sm text-[#77766F]">
           Upload or capture a clear, front-facing photo. MediaPipe runs locally in your browser to
           extract 478 facial landmarks and hair coverage before server-side ratio scoring.
         </p>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-        <p className="font-semibold text-slate-900">Photo Quality Checklist:</p>
-        <ul className="mt-1.5 list-disc space-y-1 pl-4">
-          <li>Minimum resolution 256×256 px (JPG, PNG, or WebP up to 4 MB).</li>
-          <li>Exactly one face, looking straight at the camera in even lighting without blur.</li>
-          <li>EXIF and GPS location metadata are stripped automatically before upload.</li>
-        </ul>
+      {/* Photo Guidance Grid */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          {
+            title: "Front-Facing Pose",
+            detail: "Look straight toward the lens with relaxed facial muscles.",
+          },
+          {
+            title: "Even Lighting",
+            detail: "Avoid harsh shadows across the jawline or forehead.",
+          },
+          {
+            title: "EXIF Stripped",
+            detail: "GPS & camera metadata are stripped in-browser before any upload.",
+          },
+        ].map((item) => (
+          <div
+            key={item.title}
+            className="rounded-2xl border border-[#E7E3DA] bg-white p-4 text-xs shadow-xs"
+          >
+            <div className="flex items-center gap-1.5 font-semibold text-[#20211F]">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
+              {item.title}
+            </div>
+            <p className="mt-1 leading-relaxed text-[#77766F]">{item.detail}</p>
+          </div>
+        ))}
       </div>
 
       <form
         onSubmit={handleRunPipeline}
-        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="space-y-6 rounded-3xl border border-[#E7E3DA] bg-white p-6 shadow-xs sm:p-8"
       >
         {/* Camera Capture View */}
         {cameraActive ? (
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-950 p-4 text-center">
+          <div className="space-y-3 rounded-2xl border border-[#E7E3DA] bg-[#242521] p-4 text-center">
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
-              className="mx-auto max-h-72 rounded-lg object-cover"
+              className="mx-auto max-h-72 rounded-xl object-cover"
             />
             <div className="flex justify-center gap-3">
               <button
                 type="button"
                 onClick={captureFromCamera}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-500"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#B69A70] px-5 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#C6AD87]"
               >
-                <Camera className="h-4 w-4" />
+                <Camera className="h-4 w-4" aria-hidden="true" />
                 Capture Portrait
               </button>
               <button
                 type="button"
                 onClick={stopCamera}
-                className="rounded-lg border border-slate-600 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                className="rounded-full border border-white/25 px-5 py-2 text-xs font-semibold text-[#F7F5F0] hover:bg-white/10"
               >
                 Cancel
               </button>
@@ -317,10 +346,12 @@ export default function AnalyzeUploadPage() {
           <div className="space-y-3">
             <div
               onClick={() => !running && !previewUrl && inputRef.current?.click()}
-              className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-8 text-center transition-colors hover:border-teal-500 hover:bg-teal-50/30"
+              className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#E7E3DA] bg-[#FCFBF8] px-6 py-9 text-center transition-colors hover:border-[#B69A70] hover:bg-[#F7F5F0]/60"
             >
               <input
                 ref={inputRef}
+                id="portrait-upload"
+                name="portraitUpload"
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 className="hidden"
@@ -334,7 +365,7 @@ export default function AnalyzeUploadPage() {
                     src={previewUrl}
                     alt="Selected portrait preview"
                     crossOrigin="anonymous"
-                    className="mx-auto max-h-64 rounded-xl object-contain ring-1 ring-slate-200"
+                    className="mx-auto max-h-64 rounded-2xl object-contain ring-1 ring-[#E7E3DA]"
                   />
                   <div className="flex justify-center gap-2">
                     <button
@@ -344,9 +375,9 @@ export default function AnalyzeUploadPage() {
                         e.stopPropagation();
                         inputRef.current?.click();
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E3DA] bg-white px-4 py-1.5 text-xs font-semibold text-[#20211F] hover:bg-[#F7F5F0]"
                     >
-                      <RefreshCw className="h-3.5 w-3.5" />
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                       Replace Photo
                     </button>
                     <button
@@ -356,20 +387,24 @@ export default function AnalyzeUploadPage() {
                         e.stopPropagation();
                         handleRemoveImage();
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       Remove
                     </button>
                   </div>
                 </div>
               ) : (
                 <>
-                  <UploadCloud className="h-10 w-10 text-slate-400" />
-                  <p className="mt-3 text-sm font-semibold text-slate-800">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F7F5F0] text-[#737A66]">
+                    <UploadCloud className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <p className="mt-3 text-sm font-semibold text-[#20211F]">
                     Click to select a front-facing photo
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">JPG, PNG, or WebP · Max 4 MB</p>
+                  <p className="mt-1 text-xs text-[#77766F]">
+                    JPG, PNG, or WebP · Min 256×256 px · Max 4 MB
+                  </p>
                 </>
               )}
             </div>
@@ -380,9 +415,9 @@ export default function AnalyzeUploadPage() {
                   type="button"
                   disabled={running}
                   onClick={startCamera}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E3DA] bg-white px-4 py-2 text-xs font-semibold text-[#20211F] transition-colors hover:border-[#B69A70] hover:bg-[#F7F5F0]"
                 >
-                  <Camera className="h-4 w-4 text-teal-700" />
+                  <Camera className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
                   Use Device Camera Instead
                 </button>
               </div>
@@ -391,9 +426,9 @@ export default function AnalyzeUploadPage() {
         )}
 
         {/* 4-Part Granular Consent */}
-        <fieldset className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
-          <legend className="px-1 text-xs font-bold text-slate-900">
-            Photo Privacy &amp; Consent Controls
+        <fieldset className="space-y-3 rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-5 text-xs text-[#20211F]">
+          <legend className="px-1.5 text-xs font-semibold uppercase tracking-wide text-[#77766F]">
+            Photo Privacy &amp; Granular Consent
           </legend>
 
           <label className="flex items-start gap-2.5">
@@ -401,12 +436,15 @@ export default function AnalyzeUploadPage() {
               type="checkbox"
               checked={consentProcess}
               onChange={(e) => setConsentProcess(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+              className="mt-0.5 h-4 w-4 rounded border-[#E7E3DA] accent-[#242521]"
             />
-            <span>
+            <span className="leading-relaxed">
               <strong>(Required)</strong> Process this photograph for facial landmark extraction and
               grooming recommendations.{" "}
-              <Link href="/privacy" className="font-semibold text-teal-700 underline">
+              <Link
+                href="/privacy"
+                className="font-semibold text-[#737A66] underline underline-offset-2"
+              >
                 Privacy Policy
               </Link>
             </span>
@@ -417,11 +455,11 @@ export default function AnalyzeUploadPage() {
               type="checkbox"
               checked={consentStore}
               onChange={(e) => setConsentStore(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+              className="mt-0.5 h-4 w-4 rounded border-[#E7E3DA] accent-[#242521]"
             />
-            <span>
-              <strong>(Optional)</strong> Store my resized, EXIF-stripped photo in History so I can
-              revisit it and use Virtual Try-On later.
+            <span className="leading-relaxed text-[#77766F]">
+              <strong className="text-[#20211F]">(Optional)</strong> Store my resized, EXIF-stripped
+              photo in History so I can revisit it and use Virtual Try-On later.
             </span>
           </label>
 
@@ -430,11 +468,12 @@ export default function AnalyzeUploadPage() {
               type="checkbox"
               checked={consentExternalPreview}
               onChange={(e) => setConsentExternalPreview(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+              className="mt-0.5 h-4 w-4 rounded border-[#E7E3DA] accent-[#242521]"
             />
-            <span>
-              <strong>(Optional)</strong> Allow sending a resized portrait to an experimental
-              external generative preview provider if I explicitly click Generate later.
+            <span className="leading-relaxed text-[#77766F]">
+              <strong className="text-[#20211F]">(Optional)</strong> Allow sending a resized
+              portrait to an experimental external generative preview provider if I explicitly click
+              Generate later.
             </span>
           </label>
 
@@ -443,11 +482,11 @@ export default function AnalyzeUploadPage() {
               type="checkbox"
               checked={consentAcademic}
               onChange={(e) => setConsentAcademic(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+              className="mt-0.5 h-4 w-4 rounded border-[#E7E3DA] accent-[#242521]"
             />
-            <span>
-              <strong>(Optional)</strong> Allow anonymized academic evaluation of this session
-              (disabled by default; never required).
+            <span className="leading-relaxed text-[#77766F]">
+              <strong className="text-[#20211F]">(Optional)</strong> Allow anonymized academic
+              evaluation of this session (disabled by default; never required).
             </span>
           </label>
         </fieldset>
@@ -455,9 +494,9 @@ export default function AnalyzeUploadPage() {
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -465,23 +504,23 @@ export default function AnalyzeUploadPage() {
         <button
           type="submit"
           disabled={!selectedFile || !consentProcess || running}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-[#242521] px-6 py-3.5 text-sm font-semibold text-[#F7F5F0] transition-colors hover:bg-[#2F312B] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {running ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin text-teal-400" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#B69A70]" aria-hidden="true" />
               {statusText || "Running Analysis..."}
             </>
           ) : (
             <>
-              <ScanFace className="h-4 w-4 text-teal-400" />
+              <ScanFace className="h-4 w-4 text-[#B69A70]" aria-hidden="true" />
               Run Face, Hair &amp; Beard Analysis
             </>
           )}
         </button>
 
-        <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-          <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+        <p className="flex items-center justify-center gap-1.5 text-[11px] text-[#77766F]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
           Landmarks run locally via MediaPipe WASM · Photos are never sent to Gemini Free Tier.
         </p>
       </form>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles, ArrowRight, Loader2, SkipForward } from "lucide-react";
+import { ArrowRight, Loader2, SkipForward, Sparkles } from "lucide-react";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -66,25 +66,25 @@ export default function OnboardingPage() {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
-            <Sparkles className="h-3.5 w-3.5" />
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E3DA] bg-white px-3 py-1 text-xs font-semibold text-[#737A66]">
+            <Sparkles className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
             Personalize Your Grooming Profile
           </div>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900">
+          <h1 className="font-display mt-2 text-3xl font-semibold text-[#20211F]">
             Tell us your styling preferences
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[#77766F]">
             We only collect what helps rank hairstyle and beard matches. Every optional field can
-            be skipped or edited later in Settings.
+            be skipped or updated later in Settings.
           </p>
         </div>
         <button
           type="button"
           onClick={() => savePreferences(true)}
           disabled={saving}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E7E3DA] bg-white px-3.5 py-2 text-xs font-semibold text-[#20211F] transition-colors hover:bg-[#F7F5F0]"
         >
-          <SkipForward className="h-3.5 w-3.5" />
+          <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
           Skip
         </button>
       </div>
@@ -94,12 +94,12 @@ export default function OnboardingPage() {
           e.preventDefault();
           savePreferences(false);
         }}
-        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="space-y-5 rounded-3xl border border-[#E7E3DA] bg-white p-6 shadow-xs sm:p-8"
       >
         <div>
-          <label className="block text-xs font-semibold text-slate-700">
+          <span className="block text-xs font-semibold text-[#20211F]">
             Preferred Style Catalogue
-          </label>
+          </span>
           <div className="mt-2 grid grid-cols-2 gap-2.5">
             {[
               { id: "men_hair_beard", label: "Men's Hair & Beard Styles" },
@@ -108,13 +108,14 @@ export default function OnboardingPage() {
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={groomingCategory === opt.id}
                 onClick={() =>
                   setGroomingCategory(opt.id as "men_hair_beard" | "women_hair")
                 }
-                className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
                   groomingCategory === opt.id
-                    ? "border-teal-700 bg-teal-50 text-teal-900"
-                    : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                    ? "border-[#242521] bg-[#242521] text-[#F7F5F0]"
+                    : "border-[#E7E3DA] bg-[#FCFBF8] text-[#77766F] hover:border-[#B69A70] hover:text-[#20211F]"
                 }`}
               >
                 {opt.label}
@@ -125,7 +126,7 @@ export default function OnboardingPage() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="ob-length" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="ob-length" className="block text-xs font-semibold text-[#20211F]">
               Preferred Hair Length (optional)
             </label>
             <select
@@ -134,7 +135,7 @@ export default function OnboardingPage() {
               onChange={(e) =>
                 setPreferredLength(e.target.value as "short" | "medium" | "long" | "open")
               }
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               <option value="open">Open to suggestions</option>
               <option value="short">Short</option>
@@ -144,7 +145,7 @@ export default function OnboardingPage() {
           </div>
 
           <div>
-            <label htmlFor="ob-texture" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="ob-texture" className="block text-xs font-semibold text-[#20211F]">
               Hair Texture, if known (optional)
             </label>
             <select
@@ -155,7 +156,7 @@ export default function OnboardingPage() {
                   e.target.value as "straight" | "wavy" | "curly" | "coily" | "unknown"
                 )
               }
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               <option value="unknown">Not sure yet</option>
               <option value="straight">Straight</option>
@@ -166,7 +167,7 @@ export default function OnboardingPage() {
           </div>
 
           <div>
-            <label htmlFor="ob-density" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="ob-density" className="block text-xs font-semibold text-[#20211F]">
               Hair Density, if known (optional)
             </label>
             <select
@@ -175,7 +176,7 @@ export default function OnboardingPage() {
               onChange={(e) =>
                 setHairDensity(e.target.value as "thin" | "medium" | "thick" | "unknown")
               }
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               <option value="unknown">Not sure yet</option>
               <option value="thin">Fine / Thin</option>
@@ -185,7 +186,7 @@ export default function OnboardingPage() {
           </div>
 
           <div>
-            <label htmlFor="ob-maint" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="ob-maint" className="block text-xs font-semibold text-[#20211F]">
               Daily Maintenance Preference
             </label>
             <select
@@ -194,7 +195,7 @@ export default function OnboardingPage() {
               onChange={(e) =>
                 setMaintenanceLevel(e.target.value as "low" | "medium" | "high")
               }
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               <option value="low">Low (wash &amp; go, under 3 min)</option>
               <option value="medium">Medium (light product / quick blow-dry)</option>
@@ -203,7 +204,7 @@ export default function OnboardingPage() {
           </div>
 
           <div>
-            <label htmlFor="ob-vibe" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="ob-vibe" className="block text-xs font-semibold text-[#20211F]">
               Preferred Style Direction
             </label>
             <select
@@ -214,7 +215,7 @@ export default function OnboardingPage() {
                   e.target.value as "classic" | "modern" | "casual" | "bold" | "professional"
                 )
               }
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               <option value="modern">Modern</option>
               <option value="classic">Classic</option>
@@ -226,7 +227,7 @@ export default function OnboardingPage() {
 
           {groomingCategory === "men_hair_beard" && (
             <div>
-              <label htmlFor="ob-beard" className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="ob-beard" className="block text-xs font-semibold text-[#20211F]">
                 Beard Preference
               </label>
               <select
@@ -237,7 +238,7 @@ export default function OnboardingPage() {
                     e.target.value as "none" | "stubble" | "short" | "medium" | "full" | "open"
                   )
                 }
-                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
               >
                 <option value="open">Open to beard recommendations</option>
                 <option value="none">Clean-shaven / No beard</option>
@@ -251,7 +252,7 @@ export default function OnboardingPage() {
         </div>
 
         <div>
-          <label htmlFor="ob-outcome" className="block text-xs font-semibold text-slate-700">
+          <label htmlFor="ob-outcome" className="block text-xs font-semibold text-[#20211F]">
             Desired Grooming Outcome (optional)
           </label>
           <input
@@ -261,12 +262,15 @@ export default function OnboardingPage() {
             value={desiredOutcome}
             onChange={(e) => setDesiredOutcome(e.target.value)}
             placeholder="e.g., Sharp look for job interviews, easier morning routine, or try a medium length"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900"
+            className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
           />
         </div>
 
         {error && (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+          >
             {error}
           </div>
         )}
@@ -276,18 +280,18 @@ export default function OnboardingPage() {
             type="button"
             onClick={() => savePreferences(true)}
             disabled={saving}
-            className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-full border border-[#E7E3DA] px-5 py-2.5 text-xs font-semibold text-[#20211F] hover:bg-[#F7F5F0]"
           >
             Skip for now
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-[#242521] px-6 py-2.5 text-sm font-semibold text-[#F7F5F0] hover:bg-[#2F312B] disabled:opacity-60"
           >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             Save &amp; Continue to Dashboard
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </form>

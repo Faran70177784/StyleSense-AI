@@ -1,11 +1,57 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthSessionProvider } from "@/components/providers/SessionProvider";
 import "./globals.css";
 
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-cormorant",
+  display: "swap",
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+export const viewport: Viewport = {
+  themeColor: "#242521",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
-  title: "StyleSense AI — Your Face. Your Style. Your Confidence.",
+  metadataBase: new URL("https://stylesenseai-eight.vercel.app"),
+  title: {
+    default: "StyleSense AI — Personal Hairstyle, Beard & Grooming Advisory",
+    template: "%s | StyleSense AI",
+  },
   description:
-    "AI-powered personal hairstyle, beard, and grooming recommendation platform with virtual try-on and Barber Reference Cards.",
+    "Discover hairstyles, beard styles, and grooming guidance shaped around your facial proportions, confirmed hair characteristics, and lifestyle. Your Face. Your Style. Your Confidence.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://stylesenseai-eight.vercel.app/",
+    siteName: "StyleSense AI",
+    title: "StyleSense AI — Your Face. Your Style. Your Confidence.",
+    description:
+      "Privacy-first facial proportion analysis, transparent hairstyle & beard matching, browser hair-colour preview, and printable Barber Reference Cards.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "StyleSense AI — Personal Grooming & Styling Advisory",
+    description:
+      "Hairstyles, beard pairings, and Barber Reference Cards built around facial proportions and your daily routine.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({
@@ -14,8 +60,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <html lang="en" className={`${cormorant.variable} ${plusJakarta.variable}`}>
+      <body className="min-h-screen bg-[#F7F5F0] text-[#20211F] antialiased">
         <AuthSessionProvider>{children}</AuthSessionProvider>
       </body>
     </html>

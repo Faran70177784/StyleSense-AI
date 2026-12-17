@@ -3,35 +3,43 @@ import { connectDB, isDatabaseConfigured } from "@/lib/db";
 import { Style } from "@/models/Style";
 import { SEED_STYLES } from "@/lib/style-catalogue-data";
 
+function filterStaticCatalogue(params: {
+  category: string | null;
+  faceShape: string | null;
+  texture: string | null;
+  maintenance: string | null;
+  q: string;
+}) {
+  const { category, faceShape, texture, maintenance, q } = params;
+  return SEED_STYLES.filter((s) => {
+    if (category && category !== "all" && s.category !== category) return false;
+    if (faceShape && faceShape !== "all" && !s.suitableFaceShapes.includes(faceShape)) {
+      return false;
+    }
+    if (texture && texture !== "all" && !s.suitableTextures.includes(texture)) return false;
+    if (maintenance && maintenance !== "all" && s.maintenanceLevel !== maintenance) return false;
+    if (q && !s.name.toLowerCase().includes(q) && !s.description.toLowerCase().includes(q)) {
+      return false;
+    }
+    return true;
+  }).map((s) => ({ ...s, _id: s.slug }));
+}
+
 export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const category = searchParams.get("category");
+  const faceShape = searchParams.get("faceShape");
+  const texture = searchParams.get("texture");
+  const maintenance = searchParams.get("maintenance");
+  const q = searchParams.get("q")?.trim().toLowerCase() ?? "";
+
   try {
-    const { searchParams } = new URL(req.url);
-    const category = searchParams.get("category");
-    const faceShape = searchParams.get("faceShape");
-    const texture = searchParams.get("texture");
-    const maintenance = searchParams.get("maintenance");
-    const q = searchParams.get("q")?.trim().toLowerCase() ?? "";
-
-    // If DB is not yet configured in local dev, serve the curated catalogue read-only
+    // If DB is not configured, serve the read-only curated catalogue
     if (!isDatabaseConfigured()) {
-      const filtered = SEED_STYLES.filter((s) => {
-        if (category && category !== "all" && s.category !== category) return false;
-        if (faceShape && faceShape !== "all" && !s.suitableFaceShapes.includes(faceShape)) {
-          return false;
-        }
-        if (texture && texture !== "all" && !s.suitableTextures.includes(texture)) return false;
-        if (maintenance && maintenance !== "all" && s.maintenanceLevel !== maintenance) return false;
-        if (
-          q &&
-          !s.name.toLowerCase().includes(q) &&
-          !s.description.toLowerCase().includes(q)
-        ) {
-          return false;
-        }
-        return true;
-      }).map((s) => ({ ...s, _id: s.slug }));
-
-      return NextResponse.json({ styles: filtered, source: "static_catalogue" });
+      return NextResponse.json({
+        styles: filterStaticCatalogue({ category, faceShape, texture, maintenance, q }),
+        source: "static_catalogue",
+      });
     }
 
     await connectDB();
@@ -60,10 +68,10 @@ export async function GET(req: Request) {
       source: "mongodb",
     });
   } catch (err) {
-    console.error("GET /api/catalogue error:", err);
-    return NextResponse.json(
-      { error: "Unable to load style catalogue.", code: "INTERNAL_ERROR" },
-      { status: 500 }
-    );
+    console.error("GET /api/catalogue fallback to static catalogue:", err);
+    return NextResponse.json({
+      styles: filterStaticCatalogue({ category, faceShape, texture, maintenance, q }),
+      source: "static_catalogue",
+    });
   }
 }

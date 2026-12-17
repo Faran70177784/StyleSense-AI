@@ -1,68 +1,76 @@
-import Link from "next/link";
-import { FileText, ArrowLeft } from "lucide-react";
+import { FileText } from "lucide-react";
+import { PublicHeader } from "@/components/layout/PublicHeader";
+import { PublicFooter } from "@/components/layout/PublicFooter";
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-[#FAF9F6] px-4 py-10 text-stone-900 sm:px-6">
-      <div className="mx-auto max-w-3xl rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-10">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to StyleSense AI
-        </Link>
+    <div className="min-h-screen bg-[#F7F5F0] text-[#20211F]">
+      <PublicHeader />
 
-        <div className="mt-5 flex items-center gap-2.5">
-          <FileText className="h-6 w-6 text-teal-800" />
-          <h1 className="text-2xl font-bold text-stone-900">Terms and Conditions</h1>
+      <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+        <div className="rounded-2xl border border-[#E7E3DA] bg-white p-6 shadow-xs sm:p-10">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#B69A70]/40 bg-[#242521] text-[#B69A70]">
+              <FileText className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B69A70]">
+                Academic MVP Terms
+              </p>
+              <h1 className="font-display text-3xl font-semibold text-[#20211F]">
+                Terms &amp; Conditions
+              </h1>
+            </div>
+          </div>
+
+          <div
+            role="note"
+            className="mt-5 rounded-xl border border-[#9A6B25]/35 bg-[#9A6B25]/5 p-4 text-xs leading-relaxed text-[#20211F]"
+          >
+            <strong>Academic Draft &amp; Legal Review Notice:</strong> These Terms and Conditions
+            are an editable baseline for the StyleSense AI university demonstration. They have not
+            undergone formal legal review and do not represent certified legal compliance for
+            commercial operations.
+          </div>
+
+          <div className="mt-7 space-y-6 text-sm leading-relaxed text-[#77766F]">
+            <section>
+              <h2 className="font-display text-2xl font-semibold text-[#20211F]">
+                1. Grooming Guidance Only
+              </h2>
+              <p className="mt-1.5">
+                StyleSense AI provides facial proportion estimates, hairstyle/beard recommendations,
+                and browser colour previews strictly for personal guidance. Actual salon or barber
+                outcomes vary based on individual hair growth and stylist technique.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="font-display text-2xl font-semibold text-[#20211F]">
+                2. Photographs &amp; Acceptable Use
+              </h2>
+              <p className="mt-1.5">
+                You may upload only photographs you own or have explicit permission to use. Do not
+                upload third-party or minor photographs without consent, or attempt to circumvent
+                authentication, ownership isolation, or quota limits.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="font-display text-2xl font-semibold text-[#20211F]">
+                3. Accounts &amp; Availability
+              </h2>
+              <p className="mt-1.5">
+                Accounts and stored data can be permanently deleted from Profile Settings. This
+                platform is provided &ldquo;as-is&rdquo; for academic evaluation, subject to free-tier
+                hosting and database limits.
+              </p>
+            </section>
+          </div>
         </div>
+      </main>
 
-        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950">
-          <strong>Initial Draft Notice:</strong> These Terms and Conditions are an editable
-          academic/MVP baseline for StyleSense AI. They have not undergone professional legal
-          review and do not represent certified legal compliance for commercial deployment.
-        </p>
-
-        <div className="mt-6 space-y-5 text-sm leading-relaxed text-stone-700">
-          <section>
-            <h2 className="font-bold text-stone-900">1. Guidance Only</h2>
-            <p className="mt-1 text-stone-600">
-              StyleSense AI provides hairstyle, beard, and grooming recommendations, facial
-              proportion estimates, and visual previews strictly for personal guidance. Actual
-              barber or salon results depend on individual hair characteristics, growth patterns,
-              and stylist execution.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-bold text-stone-900">2. Acceptable Use &amp; Photographs</h2>
-            <p className="mt-1 text-stone-600">
-              You agree to upload only photographs that you own or have explicit permission to use.
-              Do not upload photographs of minors or third parties without consent, or attempt to
-              bypass security, authentication, or rate-limiting protections.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-bold text-stone-900">3. Accounts &amp; Termination</h2>
-            <p className="mt-1 text-stone-600">
-              You are responsible for maintaining the confidentiality of your account credentials.
-              You may delete your account and associated personal data at any time from Profile
-              &amp; Settings.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-bold text-stone-900">4. Service Availability</h2>
-            <p className="mt-1 text-stone-600">
-              StyleSense AI is provided on an &ldquo;as-is&rdquo; basis during academic development
-              and evaluation. Optional external services are subject to third-party availability
-              and free-tier quotas.
-            </p>
-          </section>
-        </div>
-      </div>
+      <PublicFooter />
     </div>
   );
 }

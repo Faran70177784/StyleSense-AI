@@ -36,67 +36,76 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-20 lg:flex lg:pb-0">
+    <div className="min-h-screen bg-[#F7F5F0] pb-20 text-[#20211F] lg:flex lg:pb-0">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white lg:fixed lg:inset-y-0">
-        <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-6">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-teal-400">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-sm font-bold tracking-tight text-slate-900">StyleSense AI</p>
-            <p className="text-[11px] text-slate-500">Grooming Studio</p>
-          </div>
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-[#E7E3DA] lg:bg-white print-hide">
+        <div className="flex h-16 items-center gap-2.5 border-b border-[#E7E3DA] px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#B69A70]/35 bg-[#242521] text-[#B69A70]">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="font-display text-lg font-semibold leading-none text-[#20211F]">
+                StyleSense AI
+              </p>
+              <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#737A66]">
+                Advisory Studio
+              </p>
+            </div>
+          </Link>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Main navigation">
+        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Dashboard navigation">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
+              aria-current={isActive(href) ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
                 isActive(href)
-                  ? "bg-teal-50 text-teal-800"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "bg-[#F7F5F0] font-semibold text-[#20211F] ring-1 ring-[#B69A70]/45"
+                  : "text-[#77766F] hover:bg-[#F7F5F0]/70 hover:text-[#20211F]"
               )}
             >
-              <Icon className="h-4 w-4 shrink-0" />
+              <Icon
+                className={cn("h-4 w-4 shrink-0", isActive(href) ? "text-[#737A66]" : "text-[#77766F]")}
+              />
               {label}
             </Link>
           ))}
         </nav>
 
-        <div className="border-t border-slate-200 p-4">
+        <div className="border-t border-[#E7E3DA] p-4">
           <div className="mb-3 truncate px-1">
-            <p className="truncate text-sm font-semibold text-slate-900">
+            <p className="truncate text-sm font-semibold text-[#20211F]">
               {session?.user?.name || "Signed In"}
             </p>
-            <p className="truncate text-xs text-slate-500">{session?.user?.email}</p>
+            <p className="truncate text-xs text-[#77766F]">{session?.user?.email}</p>
           </div>
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: "/" })}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E7E3DA] bg-[#F7F5F0]/60 px-3 py-2 text-sm font-medium text-[#20211F] transition hover:bg-[#E7E3DA]/50"
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-4 w-4 text-[#77766F]" />
             Log Out
           </button>
         </div>
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#E7E3DA] bg-[#F7F5F0]/95 px-4 backdrop-blur lg:hidden print-hide">
         <Link href="/dashboard" className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-teal-400">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#B69A70]/35 bg-[#242521] text-[#B69A70]">
             <Sparkles className="h-4 w-4" />
           </div>
-          <span className="text-sm font-bold text-slate-900">StyleSense AI</span>
+          <span className="font-display text-lg font-semibold text-[#20211F]">StyleSense AI</span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <Link
             href="/settings"
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+            className="rounded-lg p-2 text-[#77766F] hover:bg-[#E7E3DA]/50 hover:text-[#20211F]"
             aria-label="Profile and Settings"
           >
             <Settings className="h-5 w-5" />
@@ -104,7 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: "/" })}
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+            className="rounded-lg p-2 text-[#77766F] hover:bg-[#E7E3DA]/50 hover:text-[#20211F]"
             aria-label="Log Out"
           >
             <LogOut className="h-5 w-5" />
@@ -119,19 +128,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Bottom Navigation */}
       <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white lg:hidden"
+        aria-label="Mobile dashboard navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[#E7E3DA] bg-white lg:hidden print-hide"
       >
         {NAV_ITEMS.slice(0, 5).map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
+            aria-current={isActive(href) ? "page" : undefined}
             className={cn(
               "flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium",
-              isActive(href) ? "text-teal-700" : "text-slate-500"
+              isActive(href) ? "font-semibold text-[#20211F]" : "text-[#77766F]"
             )}
           >
-            <Icon className="h-5 w-5" />
+            <Icon className={cn("h-5 w-5", isActive(href) ? "text-[#B69A70]" : "text-[#77766F]")} />
             <span>{label}</span>
           </Link>
         ))}

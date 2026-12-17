@@ -4,16 +4,17 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
-  Wand2,
-  Palette,
-  ArrowLeft,
-  Loader2,
   AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
-  RotateCcw,
   Download,
+  Loader2,
+  Palette,
+  RotateCcw,
+  Wand2,
 } from "lucide-react";
 import { BeforeAfterSlider } from "@/components/tryon/BeforeAfterSlider";
+import { AnalysisStepper } from "@/components/ui/AnalysisStepper";
 
 const HAIR_COLOR_PRESETS = [
   { name: "Rich Espresso", hex: "#2b1b17" },
@@ -29,7 +30,8 @@ export default function VirtualTryOnPage() {
   const searchParams = useSearchParams();
   const analysisId = params.analysisId;
   const initialStyleId = searchParams.get("styleId") || "";
-  const initialType = (searchParams.get("type") as "hair_color" | "hairstyle" | "beard") || "hair_color";
+  const initialType =
+    (searchParams.get("type") as "hair_color" | "hairstyle" | "beard") || "hair_color";
 
   const [mode, setMode] = useState<"hair_color" | "hairstyle" | "beard">(initialType);
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
@@ -123,8 +125,8 @@ export default function VirtualTryOnPage() {
           if (prob > 0.45) {
             const idx = (y * canvas.width + x) * 4;
             const alpha = Math.min(1, (prob - 0.45) / 0.55) * intensity;
-            // Luminance-preserving tint blend
-            const lum = (0.299 * pixels[idx] + 0.587 * pixels[idx + 1] + 0.114 * pixels[idx + 2]) / 255;
+            const lum =
+              (0.299 * pixels[idx] + 0.587 * pixels[idx + 1] + 0.114 * pixels[idx + 2]) / 255;
             const factor = Math.max(0.35, Math.min(1.4, lum * 1.6));
             pixels[idx] = Math.round(pixels[idx] * (1 - alpha) + Math.min(255, rT * factor) * alpha);
             pixels[idx + 1] = Math.round(
@@ -144,7 +146,7 @@ export default function VirtualTryOnPage() {
       const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
       setResultUrl(dataUrl);
       setNotice(
-        "Browser hair-colour preview generated locally via MediaPipe hair segmentation. Note: colour recolouring is not a 3D haircut transformation."
+        "Browser hair-colour preview generated locally via MediaPipe hair segmentation. Colour tinting is not a 3D haircut transformation."
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Hair colour preview failed.");
@@ -168,8 +170,6 @@ export default function VirtualTryOnPage() {
         img.src = sourceUrl;
       });
 
-      // Preserve portrait aspect ratio (max dimension <= 512px, rounded to multiples of 16)
-      // so non-square portraits are NEVER stretched into a distorted square.
       const maxDim = 512;
       const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
       const targetW = Math.max(128, Math.round((img.naturalWidth * scale) / 16) * 16);
@@ -207,8 +207,8 @@ export default function VirtualTryOnPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[45vh] items-center justify-center gap-2 text-sm text-slate-500">
-        <Loader2 className="h-5 w-5 animate-spin text-teal-600" />
+      <div className="flex min-h-[45vh] items-center justify-center gap-2 text-sm text-[#77766F]">
+        <Loader2 className="h-5 w-5 animate-spin text-[#737A66]" aria-hidden="true" />
         Loading Virtual Try-On Studio...
       </div>
     );
@@ -216,22 +216,26 @@ export default function VirtualTryOnPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <AnalysisStepper currentStep={4} sessionId={analysisId} />
+
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <Link
             href={`/analyze/${analysisId}/recommendations`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#77766F] hover:text-[#20211F]"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to Recommendations
           </Link>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Virtual Try-On Studio</h1>
-          <p className="text-xs text-slate-500">
-            Preview hair colours instantly or generate masked hairstyle/beard simulations.
+          <h1 className="font-display mt-1 text-3xl font-semibold text-[#20211F]">
+            Virtual Try-On Studio
+          </h1>
+          <p className="text-xs text-[#77766F]">
+            Preview hair colours locally in your browser or inspect experimental simulation controls.
           </p>
         </div>
 
-        <div className="flex gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
+        <div className="inline-flex gap-1 rounded-full border border-[#E7E3DA] bg-white p-1">
           {(
             [
               { id: "hair_color", label: "Hair Colour" },
@@ -246,8 +250,10 @@ export default function VirtualTryOnPage() {
                 setMode(m.id);
                 setError("");
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                mode === m.id ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                mode === m.id
+                  ? "bg-[#242521] text-[#F7F5F0]"
+                  : "text-[#77766F] hover:bg-[#F7F5F0] hover:text-[#20211F]"
               }`}
             >
               {m.label}
@@ -261,21 +267,25 @@ export default function VirtualTryOnPage() {
           {sourceUrl && resultUrl ? (
             <BeforeAfterSlider beforeUrl={sourceUrl} afterUrl={resultUrl} />
           ) : sourceUrl ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-3">
+            <div className="overflow-hidden rounded-3xl border border-[#E7E3DA] bg-white p-3.5 shadow-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={sourceUrl} alt="Original portrait" className="w-full rounded-xl object-cover" />
+              <img
+                src={sourceUrl}
+                alt="Original portrait"
+                className="w-full rounded-2xl object-cover"
+              />
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <p className="text-sm font-bold text-slate-900">
+            <div className="rounded-3xl border border-dashed border-[#E7E3DA] bg-white p-8 text-center">
+              <p className="font-display text-xl font-semibold text-[#20211F]">
                 No Cloud-Stored Portrait for This Session
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-2 text-xs leading-relaxed text-[#77766F]">
                 This session ran in ephemeral privacy mode (storage consent was not enabled). Choose
                 a local JPG/PNG/WebP portrait below to run instant browser hair-colour preview
                 locally without uploading anything to cloud storage.
               </p>
-              <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+              <label className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#242521] px-5 py-2.5 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]">
                 Select Local Portrait
                 <input
                   type="file"
@@ -297,12 +307,14 @@ export default function VirtualTryOnPage() {
         </div>
 
         <div className="space-y-4 md:col-span-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+          <div className="space-y-4 rounded-3xl border border-[#E7E3DA] bg-white p-6 shadow-xs">
             {mode === "hair_color" ? (
               <>
                 <div className="flex items-center gap-2">
-                  <Palette className="h-4 w-4 text-teal-700" />
-                  <h2 className="text-sm font-bold text-slate-900">Instant Hair Colour Preview</h2>
+                  <Palette className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
+                  <h2 className="font-display text-lg font-semibold text-[#20211F]">
+                    Instant Hair Colour Preview
+                  </h2>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {HAIR_COLOR_PRESETS.map((c) => (
@@ -310,21 +322,21 @@ export default function VirtualTryOnPage() {
                       key={c.hex}
                       type="button"
                       onClick={() => setSelectedColor(c.hex)}
-                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium ${
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
                         selectedColor === c.hex
-                          ? "border-teal-600 bg-teal-50 text-teal-900"
-                          : "border-slate-200 text-slate-700"
+                          ? "border-[#242521] bg-[#242521] text-[#F7F5F0]"
+                          : "border-[#E7E3DA] bg-[#FCFBF8] text-[#20211F] hover:border-[#B69A70]"
                       }`}
                     >
                       <span
-                        className="h-4 w-4 rounded-full border border-slate-300"
+                        className="h-4 w-4 shrink-0 rounded-full border border-white/40 ring-1 ring-black/10"
                         style={{ backgroundColor: c.hex }}
                       />
-                      {c.name}
+                      <span className="truncate">{c.name}</span>
                     </button>
                   ))}
                 </div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-[#20211F]">
                   Tint Intensity: {Math.round(intensity * 100)}%
                   <input
                     type="range"
@@ -333,16 +345,16 @@ export default function VirtualTryOnPage() {
                     step={0.05}
                     value={intensity}
                     onChange={(e) => setIntensity(Number(e.target.value))}
-                    className="mt-1 w-full accent-teal-600"
+                    className="mt-1.5 w-full accent-[#242521]"
                   />
                 </label>
                 <button
                   type="button"
-                  disabled={processing}
+                  disabled={processing || !sourceUrl}
                   onClick={runHairColorPreview}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-[#242521] px-5 py-3 text-sm font-semibold text-[#F7F5F0] hover:bg-[#2F312B] disabled:opacity-50"
                 >
-                  {processing && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {processing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   {processing ? "Applying Hair Mask..." : "Apply Hair Colour"}
                 </button>
                 {resultUrl && (
@@ -353,17 +365,17 @@ export default function VirtualTryOnPage() {
                         setResultUrl(null);
                         setNotice("");
                       }}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#E7E3DA] px-3 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#F7F5F0]"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Reset Preview
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Reset
                     </button>
                     <a
                       href={resultUrl}
                       download={`stylesense-hair-color-${analysisId}.jpg`}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-teal-700 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900 hover:bg-teal-100"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#B69A70] bg-[#B69A70]/15 px-3 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#B69A70]/25"
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       Download
                     </a>
                   </div>
@@ -373,48 +385,54 @@ export default function VirtualTryOnPage() {
               <>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Wand2 className="h-4 w-4 text-teal-700" />
-                    <h2 className="text-sm font-bold text-slate-900">
+                    <Wand2 className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
+                    <h2 className="font-display text-lg font-semibold text-[#20211F]">
                       Experimental {mode === "beard" ? "Beard" : "Hairstyle"} Preview
                     </h2>
                   </div>
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                  <span className="rounded-full bg-[#B69A70]/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#20211F]">
                     Experimental
                   </span>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-600">
+                <p className="text-xs leading-relaxed text-[#77766F]">
                   Backed by a provider-independent <code>TryOnProvider</code> interface (candidate:
                   Cloudflare Workers AI FLUX.2 Klein 4B via multi-reference image input, Zero Data
                   Retention). Disabled by default unless explicitly enabled on the server.
                 </p>
                 <button
                   type="button"
-                  disabled={processing}
+                  disabled={processing || !sourceUrl}
                   onClick={runGenerativeInpaint}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-full bg-[#242521] px-5 py-3 text-sm font-semibold text-[#F7F5F0] hover:bg-[#2F312B] disabled:opacity-50"
                 >
-                  {processing && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {processing ? "Requesting Experimental Preview..." : `Try Experimental ${mode} Preview`}
+                  {processing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  {processing
+                    ? "Requesting Experimental Preview..."
+                    : `Try Experimental ${mode} Preview`}
                 </button>
               </>
             )}
 
             {notice && (
-              <div className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs text-teal-900">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
+              <div className="flex items-start gap-2 rounded-xl border border-[#737A66]/30 bg-[#737A66]/10 p-3 text-xs text-[#20211F]">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#737A66]" aria-hidden="true" />
                 <span>{notice}</span>
               </div>
             )}
             {error && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-[#B69A70] bg-[#B69A70]/15 p-3 text-xs text-[#20211F]"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#8C6A2E]" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
 
-            <p className="text-[11px] leading-relaxed text-slate-500">
-              <strong>Disclaimer:</strong> Virtual try-on outputs are AI visual simulations. Perfect
-              identity preservation is not guaranteed, and actual barber/salon results vary.
+            <p className="text-[11px] leading-relaxed text-[#77766F]">
+              <strong className="text-[#20211F]">Disclaimer:</strong> Virtual try-on outputs are
+              visual simulations. Exact facial identity preservation or haircut geometry is not
+              guaranteed, and actual salon outcomes vary.
             </p>
           </div>
         </div>

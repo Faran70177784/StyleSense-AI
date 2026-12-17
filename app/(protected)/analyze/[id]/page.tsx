@@ -5,14 +5,16 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
+  Info,
   Loader2,
   ScanFace,
   Scissors,
-  ArrowLeft,
-  Info,
 } from "lucide-react";
 import { FeedbackWidget } from "@/components/ui/FeedbackWidget";
+import { AnalysisStepper } from "@/components/ui/AnalysisStepper";
 
 interface SessionDetail {
   session: {
@@ -91,7 +93,9 @@ export default function AnalysisReviewPage() {
         if (f) {
           const initialShape =
             f.userCorrectedFaceShape ||
-            (f.estimatedFaceShape !== "inconclusive" ? f.estimatedFaceShape : f.secondaryFaceShape) ||
+            (f.estimatedFaceShape !== "inconclusive"
+              ? f.estimatedFaceShape
+              : f.secondaryFaceShape) ||
             "oval";
           setFaceShape(initialShape);
         }
@@ -131,7 +135,8 @@ export default function AnalysisReviewPage() {
             hairDensity,
             beardPresence:
               beardPresence === "yes" ? true : beardPresence === "no" ? false : "unknown",
-            beardLength: beardPresence === "yes" ? beardLength : beardPresence === "no" ? "none" : "unknown",
+            beardLength:
+              beardPresence === "yes" ? beardLength : beardPresence === "no" ? "none" : "unknown",
           },
         }),
       });
@@ -149,8 +154,8 @@ export default function AnalysisReviewPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center gap-2 text-sm text-slate-500">
-        <Loader2 className="h-5 w-5 animate-spin text-teal-600" />
+      <div className="flex min-h-[50vh] items-center justify-center gap-2 text-sm text-[#77766F]">
+        <Loader2 className="h-5 w-5 animate-spin text-[#737A66]" aria-hidden="true" />
         Loading face &amp; hair analysis...
       </div>
     );
@@ -173,15 +178,17 @@ export default function AnalysisReviewPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
+      <AnalysisStepper currentStep={2} sessionId={sessionId} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/analyze"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#77766F] hover:text-[#20211F]"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Upload Another Photo
         </Link>
-        <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold capitalize text-slate-700">
+        <span className="rounded-full border border-[#E7E3DA] bg-white px-3.5 py-1 text-xs font-semibold capitalize text-[#20211F]">
           Status: {detail.session.status.replace("_", " ")}
         </span>
       </div>
@@ -189,28 +196,30 @@ export default function AnalysisReviewPage() {
       {/* Top Overview Grid */}
       <div className="grid gap-6 md:grid-cols-12">
         <div className="md:col-span-5">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+          <div className="overflow-hidden rounded-3xl border border-[#E7E3DA] bg-white p-3.5 shadow-xs">
             {detail.session.sourceImageUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={detail.session.sourceImageUrl}
                 alt="Analysed portrait"
-                className="w-full rounded-xl object-cover"
+                className="w-full rounded-2xl object-cover"
               />
             ) : (
-              <div className="flex h-56 flex-col items-center justify-center rounded-xl bg-slate-100 p-4 text-center text-xs text-slate-600">
-                <p className="font-semibold text-slate-800">Ephemeral Analysis (Photo Not Stored)</p>
-                <p className="mt-1">
-                  Storage consent was not enabled, so your portrait was not uploaded to cloud
-                  storage.
+              <div className="flex h-56 flex-col items-center justify-center rounded-2xl bg-[#F7F5F0] p-5 text-center text-xs text-[#77766F]">
+                <p className="font-semibold text-[#20211F]">Ephemeral Analysis (Photo Not Stored)</p>
+                <p className="mt-1.5 leading-relaxed">
+                  Storage consent was not enabled, so your portrait remained local to your browser
+                  and was not uploaded to cloud storage.
                 </p>
               </div>
             )}
             {hair && (
-              <p className="mt-2.5 text-center text-[11px] text-slate-500">
+              <p className="mt-3 text-center text-[11px] leading-relaxed text-[#77766F]">
                 CV Observation — Hair Region Coverage:{" "}
-                <strong>{Math.round(hair.segmentationCoverage * 100)}%</strong> of frame (region
-                mask only; not used to guess hair length)
+                <strong className="text-[#20211F]">
+                  {Math.round(hair.segmentationCoverage * 100)}%
+                </strong>{" "}
+                of frame (mask region only; not used to guess hair length)
               </p>
             )}
           </div>
@@ -218,21 +227,23 @@ export default function AnalysisReviewPage() {
 
         {/* Face Analysis Card */}
         <div className="space-y-4 md:col-span-7">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
+          <div className="rounded-3xl border border-[#E7E3DA] bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ScanFace className="h-5 w-5 text-teal-700" />
-                <h1 className="text-lg font-bold text-slate-900">Face Proportion Analysis</h1>
+                <ScanFace className="h-5 w-5 text-[#737A66]" aria-hidden="true" />
+                <h1 className="font-display text-2xl font-semibold text-[#20211F]">
+                  Face Proportion Analysis
+                </h1>
               </div>
               {face && (
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
                     faceLowConf
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-teal-100 text-teal-800"
+                      ? "border border-[#B69A70] bg-[#B69A70]/15 text-[#20211F]"
+                      : "bg-[#737A66]/15 text-[#737A66]"
                   }`}
                 >
-                  {Math.round(face.confidence * 100)}% analysis quality (heuristic)
+                  {Math.round(face.confidence * 100)}% heuristic quality
                 </span>
               )}
             </div>
@@ -240,44 +251,55 @@ export default function AnalysisReviewPage() {
             {face ? (
               <>
                 <div className="mt-4 flex flex-wrap items-baseline gap-3">
-                  <p className="text-2xl font-extrabold capitalize text-slate-900">
+                  <p className="font-display text-3xl font-semibold capitalize text-[#20211F]">
                     {face.estimatedFaceShape}
                   </p>
                   {face.secondaryFaceShape && (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#77766F]">
                       Secondary similarity:{" "}
-                      <span className="font-semibold capitalize">{face.secondaryFaceShape}</span>
+                      <span className="font-semibold capitalize text-[#20211F]">
+                        {face.secondaryFaceShape}
+                      </span>
                     </p>
                   )}
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="rounded-lg bg-slate-50 p-2.5">
-                    <p className="text-slate-500">Length / Width Ratio</p>
-                    <p className="font-bold text-slate-900">{face.ratios.lengthToWidth}</p>
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
+                    <p className="text-[#77766F]">Length / Width Ratio</p>
+                    <p className="mt-0.5 text-base font-semibold text-[#20211F]">
+                      {face.ratios.lengthToWidth}
+                    </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-2.5">
-                    <p className="text-slate-500">Forehead / Jaw Ratio</p>
-                    <p className="font-bold text-slate-900">{face.ratios.foreheadToJaw}</p>
+                  <div className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
+                    <p className="text-[#77766F]">Forehead / Jaw Ratio</p>
+                    <p className="mt-0.5 text-base font-semibold text-[#20211F]">
+                      {face.ratios.foreheadToJaw}
+                    </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-2.5">
-                    <p className="text-slate-500">Cheekbone / Jaw Ratio</p>
-                    <p className="font-bold text-slate-900">{face.ratios.cheekboneToJaw}</p>
+                  <div className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
+                    <p className="text-[#77766F]">Cheekbone / Jaw Ratio</p>
+                    <p className="mt-0.5 text-base font-semibold text-[#20211F]">
+                      {face.ratios.cheekboneToJaw}
+                    </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-2.5">
-                    <p className="text-slate-500">Chin Taper Angle</p>
-                    <p className="font-bold text-slate-900">{face.ratios.chinAngleDeg}°</p>
+                  <div className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
+                    <p className="text-[#77766F]">Chin Taper Angle</p>
+                    <p className="mt-0.5 text-base font-semibold text-[#20211F]">
+                      {face.ratios.chinAngleDeg}°
+                    </p>
                   </div>
                 </div>
 
-                <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-500">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <p className="mt-4 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#77766F]">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Geometric landmark ratios provide a structured estimate, not a universal label.
-                  Hairlines, beards, and camera angles can shift ratios—confirm or adjust below.
+                  Hairlines, beards, and camera angles can shift proportions — confirm or adjust
+                  below.
                 </p>
               </>
             ) : (
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-[#77766F]">
                 No face analysis record found for this session.
               </p>
             )}
@@ -285,13 +307,16 @@ export default function AnalysisReviewPage() {
 
           {/* Low Confidence / Unavailable Hair AI Notice */}
           {(faceLowConf || hairLowConf) && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div className="flex items-start gap-2.5 rounded-2xl border border-[#B69A70]/60 bg-[#B69A70]/10 p-4 text-xs text-[#20211F]">
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#B69A70]"
+                aria-hidden="true"
+              />
               <div>
-                <p className="font-bold">Please review &amp; confirm uncertain traits</p>
-                <p className="mt-0.5">
+                <p className="font-semibold">Please review &amp; confirm uncertain traits</p>
+                <p className="mt-0.5 leading-relaxed text-[#77766F]">
                   {!hair
-                    ? "Server-side Gemini hair/beard analysis was not available for this photo (e.g., GEMINI_API_KEY not configured or quota reached). Select your hair and beard traits manually below."
+                    ? "Server-side Gemini hair/beard analysis was not available for this photo (for example, GEMINI_API_KEY not configured or quota reached). Select your hair and beard traits manually below."
                     : hair.aiEstimates.uncertaintyNote ||
                       "Confidence is below 60% due to lighting, hair coverage, or angle. Adjust any trait below before generating recommendations."}
                 </p>
@@ -304,30 +329,30 @@ export default function AnalysisReviewPage() {
       {/* Human-in-the-Loop Confirmation & Correction Form */}
       <form
         onSubmit={handleConfirm}
-        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="space-y-5 rounded-3xl border border-[#E7E3DA] bg-white p-6 shadow-xs sm:p-8"
       >
-        <div className="flex items-center gap-2">
-          <Scissors className="h-5 w-5 text-teal-700" />
+        <div className="flex items-center gap-2.5">
+          <Scissors className="h-5 w-5 text-[#737A66]" aria-hidden="true" />
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="font-display text-xl font-semibold text-[#20211F]">
               Confirm or Adjust Face, Hair &amp; Beard Profile
             </h2>
-            <p className="text-xs text-slate-500">
-              User-provided hair &amp; beard traits — not inferred from mask coverage or preferences.
+            <p className="text-xs text-[#77766F]">
+              User-provided hair &amp; beard traits — never inferred from mask coverage or preferences.
             </p>
           </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <label htmlFor="faceShape" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="faceShape" className="block text-xs font-semibold text-[#20211F]">
               Confirmed Face Shape
             </label>
             <select
               id="faceShape"
               value={faceShape}
               onChange={(e) => setFaceShape(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm capitalize text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm capitalize text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               {["oval", "round", "square", "oblong", "heart", "diamond"].map((s) => (
                 <option key={s} value={s}>
@@ -338,14 +363,14 @@ export default function AnalysisReviewPage() {
           </div>
 
           <div>
-            <label htmlFor="hairTexture" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="hairTexture" className="block text-xs font-semibold text-[#20211F]">
               Hair Texture
             </label>
             <select
               id="hairTexture"
               value={hairTexture}
               onChange={(e) => setHairTexture(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm capitalize text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm capitalize text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               <option value="unknown">Unknown / Not specified</option>
               {["straight", "wavy", "curly", "coily"].map((t) => (
@@ -357,14 +382,14 @@ export default function AnalysisReviewPage() {
           </div>
 
           <div>
-            <label htmlFor="hairLength" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="hairLength" className="block text-xs font-semibold text-[#20211F]">
               Current Hair Length (User-Provided)
             </label>
             <select
               id="hairLength"
               value={hairLength}
               onChange={(e) => setHairLength(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm capitalize text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm capitalize text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               <option value="unknown">Unknown / Not specified</option>
               {["short", "medium", "long"].map((l) => (
@@ -376,14 +401,14 @@ export default function AnalysisReviewPage() {
           </div>
 
           <div>
-            <label htmlFor="hairDensity" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="hairDensity" className="block text-xs font-semibold text-[#20211F]">
               Hair Density (User-Provided)
             </label>
             <select
               id="hairDensity"
               value={hairDensity}
               onChange={(e) => setHairDensity(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm capitalize text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm capitalize text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               <option value="unknown">Unknown / Not specified</option>
               {["thin", "medium", "thick"].map((d) => (
@@ -395,8 +420,8 @@ export default function AnalysisReviewPage() {
           </div>
 
           <div>
-            <label htmlFor="beardPresence" className="block text-xs font-semibold text-slate-700">
-              Beard Presence (User-Provided — Not Vision-Detected)
+            <label htmlFor="beardPresence" className="block text-xs font-semibold text-[#20211F]">
+              Beard Presence (User-Provided)
             </label>
             <select
               id="beardPresence"
@@ -406,9 +431,11 @@ export default function AnalysisReviewPage() {
                 setBeardPresence(val);
                 if (val === "no") setBeardLength("none");
                 else if (val === "unknown") setBeardLength("unknown");
-                else if (beardLength === "none" || beardLength === "unknown") setBeardLength("stubble");
+                else if (beardLength === "none" || beardLength === "unknown") {
+                  setBeardLength("stubble");
+                }
               }}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
               <option value="unknown">Not specified</option>
               <option value="no">No Beard / Clean-Shaven</option>
@@ -417,15 +444,21 @@ export default function AnalysisReviewPage() {
           </div>
 
           <div>
-            <label htmlFor="beardLength" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="beardLength" className="block text-xs font-semibold text-[#20211F]">
               Current Beard Length (User-Provided)
             </label>
             <select
               id="beardLength"
               disabled={beardPresence !== "yes"}
-              value={beardPresence === "yes" ? beardLength : beardPresence === "no" ? "none" : "unknown"}
+              value={
+                beardPresence === "yes"
+                  ? beardLength
+                  : beardPresence === "no"
+                    ? "none"
+                    : "unknown"
+              }
               onChange={(e) => setBeardLength(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm capitalize text-slate-900 focus:border-teal-600 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm capitalize text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none disabled:bg-[#F7F5F0] disabled:text-[#77766F]"
             >
               <option value="unknown">Not specified</option>
               <option value="none">None</option>
@@ -438,13 +471,16 @@ export default function AnalysisReviewPage() {
         </div>
 
         {savedNotice && (
-          <div className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs font-medium text-teal-800">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <div className="flex items-center gap-2 rounded-xl border border-[#737A66]/30 bg-[#737A66]/10 px-3.5 py-2.5 text-xs font-medium text-[#20211F]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#737A66]" aria-hidden="true" />
             {savedNotice}
           </div>
         )}
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+          >
             {error}
           </div>
         )}
@@ -453,16 +489,17 @@ export default function AnalysisReviewPage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-[#242521] px-6 py-2.5 text-sm font-semibold text-[#F7F5F0] hover:bg-[#2F312B] disabled:opacity-60"
           >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             {saving ? "Saving Confirmation..." : "Confirm Profile"}
           </button>
           <Link
             href={`/analyze/${sessionId}/recommendations`}
-            className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700"
+            className="inline-flex items-center gap-2 rounded-full bg-[#B69A70] px-6 py-2.5 text-sm font-semibold text-[#20211F] transition-colors hover:bg-[#C6AD87]"
           >
-            View Style Recommendations -&gt;
+            View Style Recommendations
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
       </form>

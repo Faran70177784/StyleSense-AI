@@ -1,13 +1,77 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --bg-ivory: #f7f5f0;
+  --surface: #ffffff;
+  --surface-subtle: #f1eee7;
+  --ink: #20211f;
+  --muted: #77766f;
+  --champagne: #b69a70;
+  --olive: #737a66;
+  --dark-surface: #242521;
+  --border-warm: #e7e3da;
+  --success: #3e6b52;
+  --warning: #9a6b25;
+  --error: #9e3f3b;
+}
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  background-color: var(--bg-ivory);
+  color: var(--ink);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Accessible focus outlines across all interactive controls */
+:focus-visible {
+  outline: 2px solid var(--champagne);
+  outline-offset: 2px;
+}
+
+/* Subtle utility transitions respecting reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Clean print layout so Barber & Salon Reference Cards print without page chrome */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-hide {
+    display: none !important;
+  }
+  .print-barber-backdrop {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+  .print-barber-card {
+    max-height: none !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+    border: 1px solid #d4cfc4 !important;
+  }
 }

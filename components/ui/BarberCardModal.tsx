@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X, Scissors, Printer, Copy, Check, BookmarkPlus } from "lucide-react";
+import { BookmarkPlus, Check, Copy, Printer, Scissors, X } from "lucide-react";
 import type { IBarberSpec } from "@/models/Style";
 
 export interface BarberCardStyle {
@@ -10,6 +10,8 @@ export interface BarberCardStyle {
   referenceImageUrl: string;
   maintenanceLevel: string;
   barberSpec: IBarberSpec;
+  confirmedFaceShape?: string | null;
+  hairCharacteristics?: string | null;
 }
 
 export function BarberCardModal({
@@ -29,12 +31,16 @@ export function BarberCardModal({
     const lines = [
       `StyleSense AI — Barber & Salon Reference Card`,
       `Style: ${s.name} (${s.category.replace("_", " ")}, ${s.maintenanceLevel} maintenance)`,
+    ];
+    if (s.confirmedFaceShape) lines.push(`Face Shape Profile: ${s.confirmedFaceShape}`);
+    if (s.hairCharacteristics) lines.push(`Hair Traits: ${s.hairCharacteristics}`);
+    lines.push(
       `Top Style: ${s.barberSpec.topStyle}`,
       `Top Length: ${s.barberSpec.topLength}`,
       `Sides: ${s.barberSpec.sideStyle}`,
       `Fade / Taper: ${s.barberSpec.fadeType}`,
-      `Back / Neck: ${s.barberSpec.backStyle}`,
-    ];
+      `Back / Neck: ${s.barberSpec.backStyle}`
+    );
     if (s.barberSpec.beardDetails) {
       lines.push(`Beard: ${s.barberSpec.beardDetails}`);
     }
@@ -63,6 +69,8 @@ export function BarberCardModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           hairstyleName: style.name,
+          faceShapeEstimate: style.confirmedFaceShape || undefined,
+          hairCharacteristics: style.hairCharacteristics || undefined,
           maintenancePreference: style.maintenanceLevel,
           topStyle: style.barberSpec.topStyle,
           topLength: style.barberSpec.topLength,
@@ -91,111 +99,133 @@ export function BarberCardModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Barber Reference Card for ${style.name}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="print-barber-backdrop fixed inset-0 z-50 flex items-center justify-center bg-[#242521]/75 p-4 backdrop-blur-xs"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-900 px-5 py-4 text-white">
-          <div className="flex items-center gap-2">
-            <Scissors className="h-4 w-4 text-teal-400" />
-            <span className="text-xs font-semibold tracking-wider uppercase text-teal-300">
-              Barber &amp; Salon Reference Card
-            </span>
+      <div className="print-barber-card max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#E7E3DA] bg-white shadow-2xl">
+        {/* Executive Header */}
+        <div className="flex items-center justify-between border-b border-[#242521] bg-[#242521] px-6 py-4 text-[#F7F5F0]">
+          <div className="flex items-center gap-2.5">
+            <Scissors className="h-4 w-4 text-[#B69A70]" aria-hidden="true" />
+            <div>
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B69A70]">
+                Barber &amp; Salon Reference Card
+              </span>
+              <span className="block text-[11px] text-[#F7F5F0]/70">
+                StyleSense AI · Consultation Sheet
+              </span>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="print-hide rounded-full p-1.5 text-[#F7F5F0]/70 transition-colors hover:bg-white/10 hover:text-white"
             aria-label="Close reference card"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="space-y-5 p-6">
+          {/* Style Header */}
           <div className="flex items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={style.referenceImageUrl}
               alt={style.name}
-              className="h-20 w-20 rounded-xl object-cover ring-1 ring-slate-200"
+              className="h-20 w-20 shrink-0 rounded-2xl bg-[#F7F5F0] object-cover ring-1 ring-[#E7E3DA]"
             />
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">{style.name}</h3>
-              <p className="text-xs font-medium capitalize text-teal-700">
+            <div className="min-w-0">
+              <h3 className="font-display text-2xl font-semibold text-[#20211F]">{style.name}</h3>
+              <p className="mt-0.5 text-xs font-medium capitalize text-[#737A66]">
                 {style.category.replace("_", " ")} · {style.maintenanceLevel} maintenance
               </p>
+              {(style.confirmedFaceShape || style.hairCharacteristics) && (
+                <p className="mt-1 text-[11px] capitalize text-[#77766F]">
+                  {style.confirmedFaceShape ? `Profile: ${style.confirmedFaceShape}` : ""}
+                  {style.confirmedFaceShape && style.hairCharacteristics ? " · " : ""}
+                  {style.hairCharacteristics || ""}
+                </p>
+              )}
             </div>
           </div>
 
-          <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50 text-sm">
-            <div className="grid grid-cols-3 gap-2 px-4 py-2.5">
-              <dt className="font-semibold text-slate-700">Top Style</dt>
-              <dd className="col-span-2 text-slate-600">{style.barberSpec.topStyle}</dd>
-            </div>
-            <div className="grid grid-cols-3 gap-2 px-4 py-2.5">
-              <dt className="font-semibold text-slate-700">Length</dt>
-              <dd className="col-span-2 text-slate-600">{style.barberSpec.topLength}</dd>
-            </div>
-            <div className="grid grid-cols-3 gap-2 px-4 py-2.5">
-              <dt className="font-semibold text-slate-700">Sides</dt>
-              <dd className="col-span-2 text-slate-600">{style.barberSpec.sideStyle}</dd>
-            </div>
-            <div className="grid grid-cols-3 gap-2 px-4 py-2.5">
-              <dt className="font-semibold text-slate-700">Fade / Taper</dt>
-              <dd className="col-span-2 text-slate-600">{style.barberSpec.fadeType}</dd>
-            </div>
-            <div className="grid grid-cols-3 gap-2 px-4 py-2.5">
-              <dt className="font-semibold text-slate-700">Back / Neck</dt>
-              <dd className="col-span-2 text-slate-600">{style.barberSpec.backStyle}</dd>
-            </div>
-            {style.barberSpec.beardDetails && (
-              <div className="grid grid-cols-3 gap-2 px-4 py-2.5">
-                <dt className="font-semibold text-slate-700">Beard</dt>
-                <dd className="col-span-2 text-slate-600">{style.barberSpec.beardDetails}</dd>
+          {/* Two-Column Consultation Specs */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              { label: "Top Style", value: style.barberSpec.topStyle },
+              { label: "Top Length / Guard", value: style.barberSpec.topLength },
+              { label: "Sides & Contour", value: style.barberSpec.sideStyle },
+              { label: "Fade / Taper", value: style.barberSpec.fadeType },
+              { label: "Back & Neckline", value: style.barberSpec.backStyle },
+              ...(style.barberSpec.beardDetails
+                ? [{ label: "Beard Alignment", value: style.barberSpec.beardDetails }]
+                : []),
+            ].map((spec) => (
+              <div
+                key={spec.label}
+                className="rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] px-4 py-3"
+              >
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#77766F]">
+                  {spec.label}
+                </p>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[#20211F]">
+                  {spec.value}
+                </p>
               </div>
-            )}
-            <div className="grid grid-cols-3 gap-2 px-4 py-2.5">
-              <dt className="font-semibold text-slate-700">Styling</dt>
-              <dd className="col-span-2 text-slate-600">{style.barberSpec.stylingInstructions}</dd>
-            </div>
-          </dl>
+            ))}
+          </div>
+
+          {/* Styling & Chair Finish Notes */}
+          <div className="rounded-2xl border border-[#E7E3DA] bg-[#F7F5F0]/70 p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#737A66]">
+              Styling &amp; Finishing Instructions
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#20211F]">
+              {style.barberSpec.stylingInstructions}
+            </p>
+          </div>
 
           {savedNotice && (
-            <p className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800">
+            <p className="rounded-xl border border-[#737A66]/30 bg-[#737A66]/10 px-3.5 py-2 text-xs font-medium text-[#20211F]">
               {savedNotice}
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-1 print:hidden">
+          {/* Action Bar */}
+          <div className="print-hide flex flex-wrap items-center justify-end gap-2 pt-1 print:hidden">
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E3DA] bg-white px-4 py-2 text-xs font-semibold text-[#20211F] transition-colors hover:bg-[#F7F5F0]"
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-teal-600" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? "Copied!" : "Copy Instructions"}
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {copied ? "Copied!" : "Copy Specs"}
             </button>
             <button
               type="button"
               disabled={saving}
               onClick={handleSaveCard}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900 hover:bg-teal-100 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#B69A70] bg-[#B69A70]/15 px-4 py-2 text-xs font-semibold text-[#20211F] transition-colors hover:bg-[#B69A70]/25 disabled:opacity-60"
             >
-              <BookmarkPlus className="h-3.5 w-3.5" />
+              <BookmarkPlus className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
               {saving ? "Saving..." : "Save Card"}
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E3DA] bg-white px-4 py-2 text-xs font-semibold text-[#20211F] transition-colors hover:bg-[#F7F5F0]"
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               Print / PDF
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              className="rounded-full bg-[#242521] px-5 py-2 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
             >
               Done
             </button>

@@ -4,7 +4,8 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { Sparkles, ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { PublicHeader } from "@/components/layout/PublicHeader";
 
 function LoginForm() {
   const router = useRouter();
@@ -13,6 +14,7 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -43,52 +45,72 @@ function LoginForm() {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-teal-400">
-          <Sparkles className="h-5 w-5" />
+    <div className="rounded-3xl border border-[#E7E3DA] bg-white p-6 shadow-sm sm:p-9">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#242521] text-[#B69A70]">
+          <Sparkles className="h-5 w-5" aria-hidden="true" />
         </div>
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Welcome back</h1>
-          <p className="text-xs text-slate-500">Log in to access your StyleSense AI dashboard</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#77766F]">
+            Client Consultation Portal
+          </p>
+          <h1 className="font-display text-2xl font-semibold text-[#20211F]">Welcome back</h1>
         </div>
       </div>
 
+      <p className="mt-3 text-sm text-[#77766F]">
+        Log in to access your saved styles, analysis history, and Barber Reference Cards.
+      </p>
+
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
-          <label htmlFor="email" className="block text-xs font-semibold text-slate-700">
+          <label htmlFor="email" className="block text-xs font-semibold text-[#20211F]">
             Email Address
           </label>
           <input
             id="email"
+            name="email"
             type="email"
+            autoComplete="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#20211F] placeholder:text-[#77766F]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-xs font-semibold text-slate-700">
+          <label htmlFor="password" className="block text-xs font-semibold text-[#20211F]">
             Password
           </label>
-          <input
-            id="password"
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
-          />
+          <div className="relative mt-1.5">
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] py-2.5 pl-3.5 pr-11 text-sm text-[#20211F] placeholder:text-[#77766F]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#77766F] transition-colors hover:bg-[#F7F5F0] hover:text-[#20211F]"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
           >
             {error}
           </div>
@@ -97,16 +119,21 @@ function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-[#242521] px-5 py-3 text-sm font-semibold text-[#F7F5F0] transition-colors hover:bg-[#2F312B] disabled:opacity-60"
         >
-          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {loading ? "Signing in..." : "Log In"}
         </button>
       </form>
 
-      <p className="mt-5 text-center text-xs text-slate-600">
+      <div className="mt-6 flex items-center gap-2 rounded-xl border border-[#E7E3DA] bg-[#F7F5F0]/70 px-3.5 py-2.5 text-xs text-[#77766F]">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-[#737A66]" aria-hidden="true" />
+        <span>Portraits are analyzed privately in-browser unless you explicitly opt in to save.</span>
+      </div>
+
+      <p className="mt-5 text-center text-xs text-[#77766F]">
         New to StyleSense AI?{" "}
-        <Link href="/register" className="font-semibold text-teal-700 hover:underline">
+        <Link href="/register" className="font-semibold text-[#20211F] underline decoration-[#B69A70] underline-offset-4 hover:text-[#737A66]">
           Create an account
         </Link>
       </p>
@@ -116,25 +143,28 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-10">
-      <div className="mx-auto w-full max-w-md">
-        <Link
-          href="/"
-          className="mb-6 inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Home
-        </Link>
-        <Suspense
-          fallback={
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-              Loading sign-in...
-            </div>
-          }
-        >
-          <LoginForm />
-        </Suspense>
-      </div>
+    <div className="flex min-h-screen flex-col bg-[#F7F5F0] text-[#20211F]">
+      <PublicHeader />
+      <main className="flex flex-1 flex-col justify-center px-4 py-12">
+        <div className="mx-auto w-full max-w-md">
+          <Link
+            href="/"
+            className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#77766F] transition-colors hover:text-[#20211F]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to Home
+          </Link>
+          <Suspense
+            fallback={
+              <div className="rounded-3xl border border-[#E7E3DA] bg-white p-8 text-center text-sm text-[#77766F]">
+                Loading sign-in...
+              </div>
+            }
+          >
+            <LoginForm />
+          </Suspense>
+        </div>
+      </main>
     </div>
   );
 }
