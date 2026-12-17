@@ -52,12 +52,13 @@ export async function POST(req: Request) {
         parsed.data.hairstyleId && mongoose.Types.ObjectId.isValid(parsed.data.hairstyleId)
           ? parsed.data.hairstyleId
           : undefined,
+      title: parsed.data.title || parsed.data.hairstyleName,
       hairstyleName: parsed.data.hairstyleName,
       beardStyleName: parsed.data.beardStyleName,
       faceShapeEstimate: parsed.data.faceShapeEstimate,
       hairCharacteristics: parsed.data.hairCharacteristics,
       preferredLength: parsed.data.preferredLength,
-      maintenancePreference: parsed.data.maintenancePreference,
+      maintenanceLevel: parsed.data.maintenancePreference,
       topStyle: parsed.data.topStyle,
       topLength: parsed.data.topLength,
       sideStyle: parsed.data.sideStyle,

@@ -62,6 +62,7 @@ export const ConsentSchema = z.object({
 export const BarberCardSchema = z.object({
   sessionId: z.string().optional(),
   hairstyleId: z.string().optional(),
+  title: z.string().trim().min(2).max(120).optional(),
   hairstyleName: z.string().trim().min(2).max(100),
   beardStyleName: z.string().trim().max(100).optional(),
   faceShapeEstimate: z.string().trim().max(40).optional(),

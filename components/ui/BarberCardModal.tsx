@@ -84,8 +84,11 @@ export function BarberCardModal({
       });
       if (res.ok) {
         setSavedNotice("Saved to your Barber Reference Cards.");
-      } else {
+      } else if (res.status === 401) {
         setSavedNotice("Sign in to save Barber Reference Cards.");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setSavedNotice(data.error || "Could not save card right now.");
       }
     } catch {
       setSavedNotice("Could not save card right now.");
