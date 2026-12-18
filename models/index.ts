@@ -13,3 +13,10 @@ export { ConsentRecord, type IConsentRecord } from "./ConsentRecord";
 export { BarberCard, type IBarberCard } from "./BarberCard";
 export { RateLimit, type IRateLimit } from "./RateLimit";
 export { PendingDeletion, type IPendingDeletion } from "./PendingDeletion";
+export {
+  AssistantThread,
+  type IAssistantThread,
+  type IAssistantMessage,
+  type ICardDraftSuggestion,
+} from "./AssistantThread";
+export { RoutineLog, type IRoutineLog, type IRoutineStep } from "./RoutineLog";

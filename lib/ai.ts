@@ -3,6 +3,10 @@ import {
   RECOMMENDATION_EXPLANATION_PROMPT,
   EXPLANATION_PROMPT_VERSION,
   EXPLANATION_MAX_TOKENS,
+  ASSISTANT_PROMPT_VERSION,
+  ASSISTANT_MAX_TOKENS,
+  STYLIST_ASSISTANT_SYSTEM_PROMPT,
+  sanitizeUserAssistantInput,
   buildIdentityPreservingTryOnPrompt,
   type TryOnPromptInput,
 } from "@/lib/prompts";
@@ -239,4 +243,402 @@ export async function generateIdentityTryOnPreview(
 ): Promise<TryOnProviderResult> {
   const provider = providerOverride ?? getActiveTryOnProvider();
   return provider.generateEdit(input);
+}
+
+export const AssistantCardDraftSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  hairstyleName: z.string().trim().min(2).max(100),
+  beardStyleName: z.string().trim().max(100).optional(),
+  topStyle: z.string().trim().min(2).max(200),
+  topLength: z.string().trim().min(1).max(120),
+  sideStyle: z.string().trim().min(2).max(200),
+  fadeType: z.string().trim().min(1).max(120),
+  backStyle: z.string().trim().min(2).max(200),
+  beardDetails: z.string().trim().max(300).optional(),
+  stylingInstructions: z.string().trim().min(5).max(800),
+  barberNotes: z.string().trim().max(400).optional(),
+});
+
+export const AssistantOutputSchema = z.object({
+  reply: z.string().trim().min(10).max(2500),
+  recommendedStyleSlugs: z.array(z.string().trim()).max(5).default([]),
+  actionableSteps: z.array(z.string().trim().min(3).max(240)).max(6).default([]),
+  suggestedCardDraft: AssistantCardDraftSchema.optional(),
+});
+
+export type AssistantStructuredOutput = z.infer<typeof AssistantOutputSchema>;
+
+export interface StylistAssistantContext {
+  faceShape: string | null;
+  hairTexture: string;
+  hairLength: string;
+  hairDensity: string;
+  maintenanceLevel: string;
+  styleVibe: string;
+  genderFocus: "mens" | "womens" | "all";
+  topRecommendations: Array<{ slug: string; name: string; matchScore?: number }>;
+  savedCardNames: string[];
+  catalogueStyles: Array<{
+    slug: string;
+    name: string;
+    category: string;
+    maintenanceLevel: string;
+    suitableFaceShapes: string[];
+    suitableTextures: string[];
+    barberSpec: {
+      topStyle: string;
+      topLength: string;
+      sideStyle: string;
+      fadeType: string;
+      backStyle: string;
+      beardDetails?: string;
+      stylingInstructions: string;
+    };
+  }>;
+}
+
+export interface StylistAssistantResult extends AssistantStructuredOutput {
+  modelUsed: string;
+  source: "cloudflare_llm" | "gemini_llm" | "openai_llm" | "deterministic_fallback";
+}
+
+function parseAssistantOutput(rawText: string, allowedSlugs: Set<string>): AssistantStructuredOutput {
+  const obj = extractJsonObject(rawText);
+  const parsed = AssistantOutputSchema.safeParse(obj);
+  if (!parsed.success) {
+    throw new Error(`AssistantOutputSchema failed: ${parsed.error.issues[0]?.message ?? "invalid"}`);
+  }
+  return {
+    ...parsed.data,
+    recommendedStyleSlugs: parsed.data.recommendedStyleSlugs
+      .filter((s) => allowedSlugs.has(s))
+      .slice(0, 4),
+  };
+}
+
+async function callCloudflareTextModel(
+  model: string,
+  userPrompt: string,
+  timeoutMs = 14000
+): Promise<string> {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
+  if (!accountId || !apiToken) {
+    throw new AIProviderError("AI_NOT_CONFIGURED", "Cloudflare credentials unavailable.", 503);
+  }
+
+  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
+    accountId
+  )}/ai/run/${model}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        "Content-Type": "application/json",
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        messages: [
+          { role: "system", content: STYLIST_ASSISTANT_SYSTEM_PROMPT },
+          { role: "user", content: userPrompt },
+        ],
+        max_tokens: ASSISTANT_MAX_TOKENS,
+        temperature: 0.3,
+      }),
+    });
+
+    if (res.status === 429) {
+      throw new AIProviderError("AI_QUOTA_EXCEEDED", "Cloudflare text quota reached.", 429);
+    }
+    if (!res.ok) {
+      throw new AIProviderError("AI_PROVIDER_ERROR", `Cloudflare status ${res.status}`, 502);
+    }
+
+    const payload = (await res.json()) as {
+      result?: { response?: string; choices?: Array<{ message?: { content?: string } }> };
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text =
+      payload?.result?.response ??
+      payload?.result?.choices?.[0]?.message?.content ??
+      payload?.choices?.[0]?.message?.content;
+    if (!text) {
+      throw new AIProviderError("AI_INVALID_OUTPUT", "Empty Cloudflare text response.", 502);
+    }
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callOpenAITextModel(userPrompt: string, timeoutMs = 14000): Promise<string> {
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new AIProviderError("AI_NOT_CONFIGURED", "OpenAI key unavailable.", 503);
+  }
+  const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: STYLIST_ASSISTANT_SYSTEM_PROMPT },
+          { role: "user", content: userPrompt },
+        ],
+        max_tokens: ASSISTANT_MAX_TOKENS,
+        temperature: 0.3,
+        response_format: { type: "json_object" },
+      }),
+    });
+    if (!res.ok) {
+      throw new AIProviderError("AI_PROVIDER_ERROR", `OpenAI status ${res.status}`, 502);
+    }
+    const json = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = json.choices?.[0]?.message?.content;
+    if (!text) {
+      throw new AIProviderError("AI_INVALID_OUTPUT", "Empty OpenAI response.", 502);
+    }
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function buildDeterministicStylistFallback(
+  sanitizedQuery: string,
+  context: StylistAssistantContext
+): StylistAssistantResult {
+  const q = sanitizedQuery.toLowerCase();
+  const shapeLabel = context.faceShape ? `${context.faceShape} face profile` : "balanced facial profile";
+  const textureLabel =
+    context.hairTexture && context.hairTexture !== "unknown" ? context.hairTexture : "natural";
+
+  const topTwo =
+    context.topRecommendations.length > 0
+      ? context.catalogueStyles.filter((c) =>
+          context.topRecommendations.some((r) => r.slug === c.slug)
+        )
+      : context.catalogueStyles.slice(0, 2);
+
+  const primary = topTwo[0] ?? context.catalogueStyles[0];
+  const secondary = topTwo[1] ?? context.catalogueStyles[1];
+  const pickedSlugs = [primary?.slug, secondary?.slug].filter((v): v is string => Boolean(v));
+
+  if (q.includes("routine") || q.includes("morning")) {
+    return {
+      reply: `For your ${shapeLabel} and ${textureLabel} hair at ${context.maintenanceLevel} upkeep, keep your morning routine under 5 minutes by locking shape during damp drying rather than overloading product. Focusing light hold at the roots preserves natural volume${primary ? ` for cuts like ${primary.name}` : ""}.`,
+      recommendedStyleSlugs: pickedSlugs,
+      actionableSteps: [
+        "Rinse or lightly mist hair until damp (never soaking wet)",
+        `Work a pea-sized matte clay or light leave-in suited for ${textureLabel} hair from back to front`,
+        "Blow-dry on medium heat for 45–60 seconds to set crown direction, then finish cool",
+        "Apply 2 drops of conditioning oil if wearing facial hair",
+      ],
+      modelUsed: "grounded-stylist-engine-v1.0",
+      source: "deterministic_fallback",
+    };
+  }
+
+  if (q.includes("humidity") || q.includes("frizz") || q.includes("heat")) {
+    const lowMaint = context.catalogueStyles
+      .filter((s) => s.maintenanceLevel === "low" || s.maintenanceLevel === "medium")
+      .slice(0, 2);
+    const humiditySlugs =
+      lowMaint.length > 0 ? lowMaint.map((s) => s.slug) : pickedSlugs;
+    return {
+      reply: `In high humidity, ${textureLabel} hair expands most along tapered edges and loose fringes. Shorter structured silhouettes with anti-humidity matte paste or lightweight cream hold their outline longer without collapsing mid-day.`,
+      recommendedStyleSlugs: humiditySlugs,
+      actionableSteps: [
+        "Ask for subtle weight removal / point-cutting on the crown rather than overly wispy thinning",
+        "Lock cuticle moisture with a small amount of argan leave-in before applying styling clay",
+        "Avoid heavy water-based gels that reactivate with sweat or damp air",
+      ],
+      modelUsed: "grounded-stylist-engine-v1.0",
+      source: "deterministic_fallback",
+    };
+  }
+
+  if (q.includes("compare") && primary && secondary) {
+    return {
+      reply: `Between ${primary.name} (${primary.maintenanceLevel} upkeep) and ${secondary.name} (${secondary.maintenanceLevel} upkeep), ${primary.name} prioritizes ${primary.barberSpec.topStyle.toLowerCase()} with ${primary.barberSpec.fadeType.toLowerCase()}, while ${secondary.name} gives ${secondary.barberSpec.topLength} on top for extra styling versatility on your ${shapeLabel}.`,
+      recommendedStyleSlugs: pickedSlugs,
+      actionableSteps: [
+        `Pick ${primary.name} if you want faster daily styling (${primary.barberSpec.stylingInstructions})`,
+        `Pick ${secondary.name} if you prefer slightly more top movement (${secondary.barberSpec.topLength})`,
+        "Save your preferred option below as a Consultation Card with your custom notes",
+      ],
+      suggestedCardDraft: {
+        title: `${primary.name} — Custom Plan`,
+        hairstyleName: primary.name,
+        topStyle: primary.barberSpec.topStyle,
+        topLength: primary.barberSpec.topLength,
+        sideStyle: primary.barberSpec.sideStyle,
+        fadeType: primary.barberSpec.fadeType,
+        backStyle: primary.barberSpec.backStyle,
+        beardDetails: primary.barberSpec.beardDetails,
+        stylingInstructions: primary.barberSpec.stylingInstructions,
+        barberNotes: `Tailored for ${shapeLabel} & ${textureLabel} texture`,
+      },
+      modelUsed: "grounded-stylist-engine-v1.0",
+      source: "deterministic_fallback",
+    };
+  }
+
+  if (primary) {
+    return {
+      reply: `Based on your ${shapeLabel} and ${textureLabel} hair (${context.maintenanceLevel} maintenance), ask your barber or stylist for a ${primary.name}. Specify "${primary.barberSpec.topLength}" on top with "${primary.barberSpec.sideStyle}" and a "${primary.barberSpec.fadeType}" so growth patterns blend smoothly around your temples and crown.`,
+      recommendedStyleSlugs: pickedSlugs,
+      actionableSteps: [
+        `Request top: ${primary.barberSpec.topStyle} (${primary.barberSpec.topLength})`,
+        `Request sides & taper: ${primary.barberSpec.sideStyle} · ${primary.barberSpec.fadeType}`,
+        `Request back/neck: ${primary.barberSpec.backStyle}`,
+        `Daily finish: ${primary.barberSpec.stylingInstructions}`,
+      ],
+      suggestedCardDraft: {
+        title: `${primary.name} — Chair Guide`,
+        hairstyleName: primary.name,
+        topStyle: primary.barberSpec.topStyle,
+        topLength: primary.barberSpec.topLength,
+        sideStyle: primary.barberSpec.sideStyle,
+        fadeType: primary.barberSpec.fadeType,
+        backStyle: primary.barberSpec.backStyle,
+        beardDetails: primary.barberSpec.beardDetails,
+        stylingInstructions: primary.barberSpec.stylingInstructions,
+        barberNotes: `Prepared for ${shapeLabel}; verify cowlick direction before cutting.`,
+      },
+      modelUsed: "grounded-stylist-engine-v1.0",
+      source: "deterministic_fallback",
+    };
+  }
+
+  return {
+    reply: `For your ${shapeLabel}, aim for proportions that balance crown height and clean temple framing while matching your ${context.maintenanceLevel} daily upkeep target.`,
+    recommendedStyleSlugs: [],
+    actionableSteps: [
+      "Complete or review an analysis session to lock face-shape proportions",
+      "Explore curated styles in the Hairstyle & Beard Catalogues",
+      "Save your preferred cut to a printable Barber Reference Card",
+    ],
+    modelUsed: "grounded-stylist-engine-v1.0",
+    source: "deterministic_fallback",
+  };
+}
+
+/**
+ * Generates a context-grounded, Zod-validated AI Stylist reply.
+ * Priority:
+ * 1. Cloudflare Workers AI text model (@cf/zai-org/glm-4.7-flash -> @cf/google/gemma-4-26b-a4b-it)
+ * 2. Gemini text-only API (GEMINI_API_KEY)
+ * 3. OpenAI text-only API (OPENAI_API_KEY)
+ * 4. Honest deterministic Grounded Stylist Engine fallback
+ */
+export async function generateGroundedStylistReply(input: {
+  userMessage: string;
+  history: Array<{ role: "user" | "assistant"; content: string }>;
+  context: StylistAssistantContext;
+}): Promise<StylistAssistantResult> {
+  const sanitized = sanitizeUserAssistantInput(input.userMessage);
+  const allowedSlugs = new Set(input.context.catalogueStyles.map((s) => s.slug));
+
+  const compactContext = {
+    faceShape: input.context.faceShape,
+    hairTexture: input.context.hairTexture,
+    hairLength: input.context.hairLength,
+    hairDensity: input.context.hairDensity,
+    maintenanceLevel: input.context.maintenanceLevel,
+    styleVibe: input.context.styleVibe,
+    genderFocus: input.context.genderFocus,
+    topRecommendations: input.context.topRecommendations.slice(0, 4),
+    savedCardNames: input.context.savedCardNames.slice(0, 5),
+    catalogueStyles: input.context.catalogueStyles.slice(0, 14).map((s) => ({
+      slug: s.slug,
+      name: s.name,
+      category: s.category,
+      maintenanceLevel: s.maintenanceLevel,
+      barberSpec: s.barberSpec,
+    })),
+  };
+
+  const recentTurns = input.history
+    .slice(-4)
+    .map((m) => `${m.role.toUpperCase()}: ${sanitizeUserAssistantInput(m.content).slice(0, 300)}`)
+    .join("\n");
+
+  const userPrompt =
+    `VERIFIED_CONTEXT_JSON:\n${JSON.stringify(compactContext)}\n\n` +
+    (recentTurns ? `RECENT_HISTORY:\n${recentTurns}\n\n` : "") +
+    `<USER_QUERY>\n${sanitized}\n</USER_QUERY>`;
+
+  // 1. Try Cloudflare Workers AI text models
+  if (process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.CLOUDFLARE_API_TOKEN?.trim()) {
+    const primaryModel =
+      process.env.CLOUDFLARE_TEXT_MODEL?.trim() || "@cf/zai-org/glm-4.7-flash";
+    const secondaryModel =
+      process.env.CLOUDFLARE_TEXT_FALLBACK_MODEL?.trim() || "@cf/google/gemma-4-26b-a4b-it";
+    for (const model of [primaryModel, secondaryModel]) {
+      try {
+        const raw = await callCloudflareTextModel(model, userPrompt);
+        const parsed = parseAssistantOutput(raw, allowedSlugs);
+        return {
+          ...parsed,
+          modelUsed: `${model}:${ASSISTANT_PROMPT_VERSION}`,
+          source: "cloudflare_llm",
+        };
+      } catch (err) {
+        console.warn(`Cloudflare text assistant (${model}) failed:`, err instanceof Error ? err.message : err);
+      }
+    }
+  }
+
+  // 2. Try Gemini text-only API
+  if (isGeminiConfigured()) {
+    try {
+      const raw = await callGeminiAPI(
+        [{ text: `${STYLIST_ASSISTANT_SYSTEM_PROMPT}\n\n${userPrompt}` }],
+        ASSISTANT_MAX_TOKENS,
+        14000
+      );
+      const parsed = parseAssistantOutput(raw, allowedSlugs);
+      return {
+        ...parsed,
+        modelUsed: `${getGeminiModel()}:${ASSISTANT_PROMPT_VERSION}`,
+        source: "gemini_llm",
+      };
+    } catch (err) {
+      console.warn("Gemini text assistant fallback:", err instanceof Error ? err.message : err);
+    }
+  }
+
+  // 3. Try OpenAI text-only API
+  if (process.env.OPENAI_API_KEY?.trim()) {
+    try {
+      const raw = await callOpenAITextModel(userPrompt);
+      const parsed = parseAssistantOutput(raw, allowedSlugs);
+      const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+      return {
+        ...parsed,
+        modelUsed: `${model}:${ASSISTANT_PROMPT_VERSION}`,
+        source: "openai_llm",
+      };
+    } catch (err) {
+      console.warn("OpenAI text assistant fallback:", err instanceof Error ? err.message : err);
+    }
+  }
+
+  // 4. Honest deterministic Grounded Stylist Engine fallback
+  return buildDeterministicStylistFallback(sanitized, input.context);
 }

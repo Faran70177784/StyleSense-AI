@@ -3,6 +3,7 @@ import mongoose, { Schema, type Document, type Model, type Types } from "mongoos
 export interface IUserPreference extends Document {
   userId: Types.ObjectId;
   groomingCategory: "men_hair_beard" | "women_hair";
+  genderFocus?: "mens" | "womens" | "all";
   preferredLength?: "short" | "medium" | "long" | "open";
   hairTexture?: "straight" | "wavy" | "curly" | "coily" | "unknown";
   hairDensity?: "thin" | "medium" | "thick" | "unknown";
@@ -22,6 +23,10 @@ const UserPreferenceSchema = new Schema<IUserPreference>(
       type: String,
       enum: ["men_hair_beard", "women_hair"],
       default: "men_hair_beard",
+    },
+    genderFocus: {
+      type: String,
+      enum: ["mens", "womens", "all"],
     },
     preferredLength: {
       type: String,

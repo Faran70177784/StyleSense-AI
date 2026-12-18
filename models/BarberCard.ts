@@ -7,6 +7,9 @@ export interface IBarberCard extends Document {
   beardStyleId?: Types.ObjectId;
   tryOnJobId?: Types.ObjectId;
   tryOnPreviewUrl?: string;
+  shareToken?: string;
+  isPublicShared: boolean;
+  sharedAt?: Date;
   title: string;
   hairstyleName: string;
   beardStyleName?: string;
@@ -34,6 +37,9 @@ const BarberCardSchema = new Schema<IBarberCard>(
     beardStyleId: { type: Schema.Types.ObjectId, ref: "Style" },
     tryOnJobId: { type: Schema.Types.ObjectId, ref: "TryOnJob" },
     tryOnPreviewUrl: { type: String, maxlength: 260000 },
+    shareToken: { type: String, trim: true, maxlength: 64 },
+    isPublicShared: { type: Boolean, default: false },
+    sharedAt: { type: Date },
     title: { type: String, required: true, trim: true, maxlength: 120 },
     hairstyleName: { type: String, required: true, trim: true },
     beardStyleName: { type: String, trim: true },
@@ -55,6 +61,7 @@ const BarberCardSchema = new Schema<IBarberCard>(
 );
 
 BarberCardSchema.index({ userId: 1, createdAt: -1 });
+BarberCardSchema.index({ shareToken: 1 }, { unique: true, sparse: true });
 
 export const BarberCard: Model<IBarberCard> =
   (mongoose.models.BarberCard as Model<IBarberCard>) ||

@@ -18,13 +18,17 @@ export const DAILY_COLOR_PREVIEW_SAVE_LIMIT = Math.max(
   1,
   Number(process.env.DAILY_COLOR_PREVIEW_SAVE_LIMIT) || 15
 );
+export const DAILY_ASSISTANT_MESSAGE_LIMIT = Math.max(
+  1,
+  Number(process.env.DAILY_ASSISTANT_MESSAGE_LIMIT) || 30
+);
 
 /**
  * Non-mutating lookup of a user's current daily quota usage for UI capability badges.
  */
 export async function getDailyQuotaUsage(
   userId: string,
-  quotaType: "analysis" | "tryon" | "color_preview",
+  quotaType: "analysis" | "tryon" | "color_preview" | "assistant",
   limit: number
 ): Promise<{ used: number; limit: number; remaining: number }> {
   if (!isDatabaseConfigured()) {
@@ -87,19 +91,28 @@ export async function checkPersistentRateLimit(
 
   try {
     await connectDB();
-    const now = new Date();
-    const nextExpiry = new Date(now.getTime() + windowMs);
+    const nowMs = Date.now();
+    const bucket = Math.floor(nowMs / windowMs);
+    const bucketKey = `${key}:w:${bucket}`;
+    const windowEndsAt = new Date((bucket + 1) * windowMs + 60_000);
 
-    await RateLimit.deleteOne({ key, expiresAt: { $lte: now } });
+    const doIncrement = () =>
+      RateLimit.findOneAndUpdate(
+        { key: bucketKey },
+        {
+          $inc: { count: 1 },
+          $setOnInsert: { expiresAt: windowEndsAt },
+        },
+        { upsert: true, new: true }
+      ).lean();
 
-    const doc = await RateLimit.findOneAndUpdate(
-      { key },
-      {
-        $inc: { count: 1 },
-        $setOnInsert: { expiresAt: nextExpiry },
-      },
-      { upsert: true, new: true }
-    ).lean();
+    let doc;
+    try {
+      doc = await doIncrement();
+    } catch {
+      // Retry once if two concurrent serverless invocations raced on initial upsert
+      doc = await doIncrement();
+    }
 
     if (!doc) {
       return failClosed
@@ -108,10 +121,7 @@ export async function checkPersistentRateLimit(
     }
 
     if (doc.count > maxRequests) {
-      const retryAfterSec = Math.max(
-        1,
-        Math.ceil((new Date(doc.expiresAt).getTime() - now.getTime()) / 1000)
-      );
+      const retryAfterSec = Math.max(1, Math.ceil(((bucket + 1) * windowMs - nowMs) / 1000));
       return { allowed: false, remaining: 0, retryAfterSec, code: "RATE_LIMITED" };
     }
 
@@ -141,7 +151,7 @@ export async function checkPersistentRateLimit(
  */
 export async function consumeAtomicDailyQuota(
   userId: string,
-  quotaType: "analysis" | "tryon" | "color_preview",
+  quotaType: "analysis" | "tryon" | "color_preview" | "assistant",
   limit: number
 ): Promise<AtomicQuotaResult> {
   if (!isDatabaseConfigured()) {

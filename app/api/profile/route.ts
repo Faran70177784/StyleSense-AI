@@ -21,6 +21,8 @@ import {
   Feedback,
   BarberCard,
   ConsentRecord,
+  AssistantThread,
+  RoutineLog,
 } from "@/models";
 
 export async function GET() {
@@ -63,6 +65,9 @@ export async function GET() {
         },
         preferences: {
           groomingCategory: prefs.groomingCategory,
+          genderFocus:
+            prefs.genderFocus ??
+            (prefs.groomingCategory === "women_hair" ? "womens" : "mens"),
           preferredLength: prefs.preferredLength ?? "open",
           hairTexture: prefs.hairTexture ?? "unknown",
           hairDensity: prefs.hairDensity ?? "unknown",
@@ -171,6 +176,8 @@ export async function DELETE() {
 
     // Cascade delete all MongoDB records owned by this user
     await Promise.all([
+      AssistantThread.deleteMany({ userId: authUser.id }),
+      RoutineLog.deleteMany({ userId: authUser.id }),
       ConsentRecord.deleteMany({ userId: authUser.id }),
       BarberCard.deleteMany({ userId: authUser.id }),
       Feedback.deleteMany({ userId: authUser.id }),

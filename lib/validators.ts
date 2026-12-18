@@ -31,6 +31,7 @@ export const UpdateProfileSchema = z.object({
   preferences: z
     .object({
       groomingCategory: GroomingCategoryEnum.optional(),
+      genderFocus: z.enum(["mens", "womens", "all"]).optional(),
       preferredLength: z.enum(["short", "medium", "long", "open"]).optional(),
       hairTexture: z.enum(["straight", "wavy", "curly", "coily", "unknown"]).optional(),
       hairDensity: z.enum(["thin", "medium", "thick", "unknown"]).optional(),
@@ -365,4 +366,65 @@ export const SaveLookbookSchema = z.object({
   targetColorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   intensity: z.number().min(0.1).max(1).optional(),
   renderedImageBase64: z.string().max(260000).optional(),
+});
+
+export const AssistantMessageSchema = z.object({
+  threadId: z.string().trim().optional(),
+  sessionId: z.string().trim().optional(),
+  message: z
+    .string()
+    .trim()
+    .min(1, "Please enter a question or grooming goal.")
+    .max(800, "Message must be 800 characters or fewer."),
+});
+
+export const RoutineActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("add_step"),
+    title: z.string().trim().min(2).max(140),
+    frequency: z.enum(["daily", "weekly"]).default("daily"),
+    productUsed: z.string().trim().max(80).optional(),
+  }),
+  z.object({
+    action: z.literal("toggle_step"),
+    stepId: z.string().trim().min(1).max(64),
+    completedToday: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("update_step"),
+    stepId: z.string().trim().min(1).max(64),
+    title: z.string().trim().min(2).max(140),
+    frequency: z.enum(["daily", "weekly"]),
+    productUsed: z.string().trim().max(80).optional(),
+  }),
+  z.object({
+    action: z.literal("delete_step"),
+    stepId: z.string().trim().min(1).max(64),
+  }),
+  z.object({
+    action: z.literal("set_products"),
+    products: z.array(z.string().trim().min(1).max(80)).max(20),
+  }),
+  z.object({
+    action: z.literal("log_haircut"),
+    lastHaircutDate: z.string().trim().optional(),
+    trimIntervalWeeks: z.number().int().min(1).max(24).optional(),
+  }),
+  z.object({
+    action: z.literal("seed_routine"),
+    steps: z
+      .array(
+        z.object({
+          title: z.string().trim().min(2).max(140),
+          frequency: z.enum(["daily", "weekly"]).default("daily"),
+          productUsed: z.string().trim().max(80).optional(),
+        })
+      )
+      .min(1)
+      .max(6),
+  }),
+]);
+
+export const ShareCardActionSchema = z.object({
+  action: z.enum(["enable", "regenerate", "revoke"]).default("enable"),
 });

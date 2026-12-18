@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ensureCatalogueSeeded } from "@/lib/catalogue-seed";
 import { connectDB, isDatabaseConfigured } from "@/lib/db";
 import { Style } from "@/models/Style";
 import { SEED_STYLES } from "@/lib/style-catalogue-data";
@@ -44,11 +45,8 @@ export async function GET(req: Request) {
 
     await connectDB();
 
-    // Auto-seed curated catalogue on first request against an empty MongoDB database
-    const existingCount = await Style.countDocuments();
-    if (existingCount === 0) {
-      await Style.insertMany(SEED_STYLES);
-    }
+    // Additively insert any new curated styles missing from MongoDB without wiping existing records
+    await ensureCatalogueSeeded();
 
     const filter: Record<string, unknown> = {};
     if (category && category !== "all") filter.category = category;

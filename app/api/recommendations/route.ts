@@ -5,9 +5,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { getActiveSessionConsent, verifySessionProcessingConsent } from "@/lib/consent";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
+import { ensureCatalogueSeeded } from "@/lib/catalogue-seed";
 import { rankStylesForProfile } from "@/lib/recommender";
 import { generateGroundedStyleExplanations } from "@/lib/ai";
-import { SEED_STYLES } from "@/lib/style-catalogue-data";
 import {
   AnalysisSession,
   FaceAnalysis,
@@ -94,14 +94,18 @@ export async function POST(req: Request) {
       );
     }
 
-    // Ensure curated catalogue is seeded
-    if ((await Style.countDocuments()) === 0) {
-      await Style.insertMany(SEED_STYLES);
-    }
+    // Ensure curated catalogue is additively seeded
+    await ensureCatalogueSeeded();
 
-    const category =
-      parsed.data.category ??
-      (prefsDoc?.groomingCategory === "women_hair" ? "women_hair" : "men_hair");
+    const genderFocus =
+      prefsDoc?.genderFocus ??
+      (prefsDoc?.groomingCategory === "women_hair" ? "womens" : "mens");
+
+    const categoryQuery = parsed.data.category
+      ? { category: parsed.data.category }
+      : genderFocus === "all"
+      ? { category: { $in: ["men_hair", "women_hair"] } }
+      : { category: genderFocus === "womens" ? "women_hair" : "men_hair" };
 
     const profile = {
       faceShape:
@@ -119,7 +123,7 @@ export async function POST(req: Request) {
       styleVibe: parsed.data.styleVibe || prefsDoc?.styleVibe || "modern",
     };
 
-    const candidates = await Style.find({ category }).lean();
+    const candidates = await Style.find(categoryQuery).lean();
     const normalizedCandidates = candidates.map((c) => ({
       ...c,
       _id: c._id.toString(),
