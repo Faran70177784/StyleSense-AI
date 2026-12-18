@@ -20,6 +20,8 @@ export interface EditableBarberCard {
   stylingInstructions: string;
   barberNotes?: string;
   referenceImageUrl?: string;
+  tryOnJobId?: string;
+  tryOnPreviewUrl?: string;
   createdAt: string;
 }
 

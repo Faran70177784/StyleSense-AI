@@ -9,12 +9,18 @@ import {
   Camera,
   ClipboardList,
   Edit2,
+  Eye,
   History,
   Scissors,
   ShieldCheck,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import { AnalyticsCharts, type DashboardStatsPayload } from "@/components/dashboard/AnalyticsCharts";
+import {
+  LookbookComparisonModal,
+  type LookbookPreviewItem,
+} from "@/components/tryon/LookbookComparisonModal";
 import { BarberCardModal, type BarberCardStyle } from "@/components/ui/BarberCardModal";
 import { EditBarberCardModal, type EditableBarberCard } from "@/components/ui/EditBarberCardModal";
 import { formatDate } from "@/lib/utils";
@@ -54,6 +60,7 @@ interface DashboardData {
   analytics: DashboardStatsPayload | null;
   sessions: HistorySession[];
   barberCards: EditableBarberCard[];
+  lookbook: LookbookPreviewItem[];
 }
 
 export default function DashboardPage() {
@@ -62,27 +69,30 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [viewingCard, setViewingCard] = useState<BarberCardStyle | null>(null);
   const [editingCard, setEditingCard] = useState<EditableBarberCard | null>(null);
+  const [viewingLookbook, setViewingLookbook] = useState<LookbookPreviewItem | null>(null);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
-        const [profileRes, historyRes, cardsRes, statsRes] = await Promise.all([
+        const [profileRes, historyRes, cardsRes, statsRes, lookbookRes] = await Promise.all([
           fetch("/api/profile"),
           fetch("/api/history?page=1&limit=5"),
           fetch("/api/barber-cards"),
           fetch("/api/stats"),
+          fetch("/api/tryon/lookbook"),
         ]);
 
         if (!profileRes.ok || !historyRes.ok) {
           throw new Error("Could not load dashboard data.");
         }
 
-        const [profileJson, historyJson, cardsJson, statsJson] = await Promise.all([
+        const [profileJson, historyJson, cardsJson, statsJson, lookbookJson] = await Promise.all([
           profileRes.json(),
           historyRes.json(),
           cardsRes.ok ? cardsRes.json() : Promise.resolve({ cards: [] }),
           statsRes.ok ? statsRes.json() : Promise.resolve(null),
+          lookbookRes.ok ? lookbookRes.json() : Promise.resolve({ items: [] }),
         ]);
 
         if (active) {
@@ -92,6 +102,7 @@ export default function DashboardPage() {
             analytics: statsJson,
             sessions: historyJson.sessions,
             barberCards: Array.isArray(cardsJson.cards) ? cardsJson.cards.slice(0, 4) : [],
+            lookbook: Array.isArray(lookbookJson.items) ? lookbookJson.items.slice(0, 4) : [],
           });
         }
       } catch (err) {
@@ -439,6 +450,8 @@ export default function DashboardPage() {
                             maintenanceLevel: card.maintenanceLevel || "medium",
                             confirmedFaceShape: card.faceShapeEstimate,
                             hairCharacteristics: card.hairCharacteristics,
+                            tryOnJobId: card.tryOnJobId,
+                            tryOnPreviewUrl: card.tryOnPreviewUrl,
                             barberSpec: {
                               topStyle: card.topStyle,
                               topLength: card.topLength,
@@ -463,6 +476,95 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Saved Try-On Previews Lookbook */}
+      <div className="rounded-2xl border border-[#E7E3DA] bg-white p-5 shadow-xs">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-[#20211F]">Saved Try-On Previews</h2>
+          </div>
+          <Link
+            href="/saved#lookbook"
+            className="text-xs font-semibold text-[#737A66] underline-offset-4 hover:underline"
+          >
+            Manage Lookbook
+          </Link>
+        </div>
+
+        {data.lookbook.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-[#E7E3DA] bg-[#F7F5F0]/60 p-6 text-center">
+            <p className="text-xs font-semibold text-[#20211F]">No saved try-on previews yet</p>
+            <p className="mt-1 text-[11px] text-[#5F5E57]">
+              Open Virtual Try-On from any session and click &ldquo;Save to Lookbook&rdquo; to compare cuts before visiting a barber.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {data.lookbook.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col overflow-hidden rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8]"
+              >
+                <div className="relative h-36 bg-[#1A1B18]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.previewUrl}
+                    alt={item.hairstyleName}
+                    className="h-full w-full object-cover"
+                  />
+                  <span
+                    className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase ${
+                      item.isLiveGenerative
+                        ? "bg-[#B69A70] text-[#20211F]"
+                        : "bg-[#242521]/85 text-[#F7F5F0]"
+                    }`}
+                  >
+                    {item.isLiveGenerative ? "AI Preview" : "On-Device"}
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col p-3">
+                  <p className="truncate text-xs font-semibold text-[#20211F]">
+                    {item.hairstyleName}
+                  </p>
+                  <p className="truncate text-[11px] text-[#5F5E57]">
+                    {item.beardName} · {formatDate(item.createdAt)}
+                  </p>
+                  <div className="mt-2.5 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setViewingLookbook(item)}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#242521] px-2.5 py-1 text-[11px] font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
+                    >
+                      <Eye className="h-3 w-3 text-[#B69A70]" aria-hidden="true" />
+                      Compare
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch(`/api/tryon/${encodeURIComponent(item.id)}`, {
+                          method: "DELETE",
+                        });
+                        if (res.ok) {
+                          setData((prev) =>
+                            prev
+                              ? { ...prev, lookbook: prev.lookbook.filter((l) => l.id !== item.id) }
+                              : prev
+                          );
+                        }
+                      }}
+                      aria-label={`Delete preview ${item.hairstyleName}`}
+                      className="inline-flex items-center justify-center rounded-full border border-red-200 p-1 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       <BarberCardModal style={viewingCard} onClose={() => setViewingCard(null)} />
       <EditBarberCardModal
         card={editingCard}
@@ -477,6 +579,26 @@ export default function DashboardPage() {
               : prev
           )
         }
+      />
+      <LookbookComparisonModal
+        item={viewingLookbook}
+        onClose={() => setViewingLookbook(null)}
+        onOpenBarberCard={(item) => {
+          if (!item.barberSpec) return;
+          setViewingCard({
+            name: `${item.hairstyleName}${item.beardName && item.beardName !== "Clean-Shaven" ? ` + ${item.beardName}` : ""}`,
+            category: "men_hair",
+            referenceImageUrl: item.referenceImageUrl,
+            maintenanceLevel: item.maintenanceLevel,
+            confirmedFaceShape: item.confirmedFaceShape,
+            sessionId: item.analysisId,
+            hairstyleId: item.hairstyleId,
+            beardStyleId: item.beardId,
+            tryOnJobId: item.id,
+            tryOnPreviewUrl: item.previewUrl,
+            barberSpec: item.barberSpec,
+          });
+        }}
       />
     </div>
   );

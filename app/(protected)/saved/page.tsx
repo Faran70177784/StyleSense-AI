@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bookmark, ClipboardList, Edit2, Loader2, Scissors, Trash2 } from "lucide-react";
+import { Bookmark, ClipboardList, Download, Edit2, Eye, Loader2, Scissors, Sparkles, Trash2 } from "lucide-react";
+import {
+  LookbookComparisonModal,
+  type LookbookPreviewItem,
+} from "@/components/tryon/LookbookComparisonModal";
 import { BarberCardModal, type BarberCardStyle } from "@/components/ui/BarberCardModal";
 import { EditBarberCardModal, type EditableBarberCard } from "@/components/ui/EditBarberCardModal";
 import { formatDate } from "@/lib/utils";
@@ -26,18 +30,21 @@ interface SavedItem {
 export default function SavedStylesPage() {
   const [items, setItems] = useState<SavedItem[]>([]);
   const [cards, setCards] = useState<EditableBarberCard[]>([]);
+  const [lookbook, setLookbook] = useState<LookbookPreviewItem[]>([]);
   const [tab, setTab] = useState<"all" | "hair" | "beard">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeCard, setActiveCard] = useState<BarberCardStyle | null>(null);
   const [editingCard, setEditingCard] = useState<EditableBarberCard | null>(null);
+  const [activeLookbook, setActiveLookbook] = useState<LookbookPreviewItem | null>(null);
 
   useEffect(() => {
     async function load() {
       try {
-        const [savedRes, cardsRes] = await Promise.all([
+        const [savedRes, cardsRes, lookbookRes] = await Promise.all([
           fetch("/api/saved"),
           fetch("/api/barber-cards"),
+          fetch("/api/tryon/lookbook"),
         ]);
         const savedData = await savedRes.json();
         if (!savedRes.ok) throw new Error(savedData.error || "Could not load saved styles.");
@@ -45,6 +52,10 @@ export default function SavedStylesPage() {
         if (cardsRes.ok) {
           const cardsData = await cardsRes.json();
           setCards(cardsData.cards || []);
+        }
+        if (lookbookRes.ok) {
+          const lookbookData = await lookbookRes.json();
+          setLookbook(lookbookData.items || []);
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load saved items.");
@@ -69,6 +80,32 @@ export default function SavedStylesPage() {
     if (res.ok) {
       setCards((prev) => prev.filter((c) => c._id !== cardId));
     }
+  }
+
+  async function handleDeleteLookbook(tryOnId: string) {
+    const res = await fetch(`/api/tryon/${encodeURIComponent(tryOnId)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      setLookbook((prev) => prev.filter((l) => l.id !== tryOnId));
+    }
+  }
+
+  function openLookbookBarberCard(item: LookbookPreviewItem) {
+    if (!item.barberSpec) return;
+    setActiveCard({
+      name: `${item.hairstyleName}${item.beardName && item.beardName !== "Clean-Shaven" ? ` + ${item.beardName}` : ""}`,
+      category: "men_hair",
+      referenceImageUrl: item.referenceImageUrl,
+      maintenanceLevel: item.maintenanceLevel,
+      confirmedFaceShape: item.confirmedFaceShape,
+      sessionId: item.analysisId,
+      hairstyleId: item.hairstyleId,
+      beardStyleId: item.beardId,
+      tryOnJobId: item.id,
+      tryOnPreviewUrl: item.previewUrl,
+      barberSpec: item.barberSpec,
+    });
   }
 
   const visible = items.filter((item) => {
@@ -258,27 +295,29 @@ export default function SavedStylesPage() {
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E7E3DA] pt-3">
                   <button
                     type="button"
-                    onClick={() =>
-                      setActiveCard({
-                        name: card.title || card.hairstyleName,
-                        category: "men_hair",
-                        referenceImageUrl:
-                          card.referenceImageUrl ||
-                          "/images/placeholders/men-hair-placeholder.svg",
-                        maintenanceLevel: card.maintenanceLevel || "medium",
-                        confirmedFaceShape: card.faceShapeEstimate,
-                        hairCharacteristics: card.hairCharacteristics,
-                        barberSpec: {
-                          topStyle: card.topStyle,
-                          topLength: card.topLength,
-                          sideStyle: card.sideStyle,
-                          fadeType: card.fadeType,
-                          backStyle: card.backStyle,
-                          beardDetails: card.beardDetails,
-                          stylingInstructions: card.stylingInstructions,
-                        },
-                      })
-                    }
+                      onClick={() =>
+                        setActiveCard({
+                          name: card.title || card.hairstyleName,
+                          category: "men_hair",
+                          referenceImageUrl:
+                            card.referenceImageUrl ||
+                            "/images/placeholders/men-hair-placeholder.svg",
+                          maintenanceLevel: card.maintenanceLevel || "medium",
+                          confirmedFaceShape: card.faceShapeEstimate,
+                          hairCharacteristics: card.hairCharacteristics,
+                          tryOnJobId: card.tryOnJobId,
+                          tryOnPreviewUrl: card.tryOnPreviewUrl,
+                          barberSpec: {
+                            topStyle: card.topStyle,
+                            topLength: card.topLength,
+                            sideStyle: card.sideStyle,
+                            fadeType: card.fadeType,
+                            backStyle: card.backStyle,
+                            beardDetails: card.beardDetails,
+                            stylingInstructions: card.stylingInstructions,
+                          },
+                        })
+                      }
                     className="inline-flex items-center gap-1.5 rounded-full bg-[#242521] px-4 py-1.5 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
                   >
                     <ClipboardList className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
@@ -307,6 +346,111 @@ export default function SavedStylesPage() {
         )}
       </section>
 
+      {/* Saved Try-On Previews Lookbook Section */}
+      <section id="lookbook" className="space-y-4">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5F5E57]">
+              Virtual Try-On Lookbook
+            </p>
+            <h2 className="font-display mt-1 text-2xl font-semibold text-[#20211F]">
+              Saved Try-On Previews ({lookbook.length})
+            </h2>
+          </div>
+          <Link
+            href="/analyze"
+            className="text-xs font-semibold text-[#737A66] underline-offset-4 hover:underline"
+          >
+            Start New Session →
+          </Link>
+        </div>
+
+        {lookbook.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-[#E7E3DA] bg-white p-8 text-center text-xs text-[#5F5E57]">
+            <Sparkles className="mx-auto h-7 w-7 text-[#737A66]" aria-hidden="true" />
+            <p className="mt-2 font-semibold text-[#20211F]">No saved try-on previews yet</p>
+            <p className="mt-1">
+              Open Virtual Try-On Studio after an analysis session and click &ldquo;Save to Lookbook&rdquo; to compare cuts here.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {lookbook.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col overflow-hidden rounded-2xl border border-[#E7E3DA] bg-white shadow-xs transition-colors hover:border-[#B69A70]"
+              >
+                <div className="relative h-52 w-full bg-[#1A1B18]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.previewUrl}
+                    alt={`${item.hairstyleName} try-on preview`}
+                    className="h-full w-full object-cover"
+                  />
+                  <span
+                    className={`absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      item.isLiveGenerative
+                        ? "bg-[#B69A70] text-[#20211F]"
+                        : "bg-[#242521]/85 text-[#F7F5F0]"
+                    }`}
+                  >
+                    {item.isLiveGenerative ? "AI Preview" : "On-Device Preview"}
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col p-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#737A66]">
+                    {formatDate(item.createdAt)} · {item.beardName}
+                  </p>
+                  <h3 className="font-display mt-1 text-lg font-semibold text-[#20211F]">
+                    {item.hairstyleName}
+                  </h3>
+                  <p className="mt-1 flex-1 text-[11px] text-[#5F5E57]">
+                    Model: <span className="font-mono">{item.modelUsed}</span>
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-[#E7E3DA] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setActiveLookbook(item)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#242521] px-3 py-1.5 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
+                    >
+                      <Eye className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
+                      Compare
+                    </button>
+                    {item.barberSpec && (
+                      <button
+                        type="button"
+                        onClick={() => openLookbookBarberCard(item)}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-1.5 text-xs font-semibold text-[#20211F] hover:border-[#B69A70]"
+                      >
+                        <ClipboardList className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
+                        Card
+                      </button>
+                    )}
+                    <a
+                      href={item.previewUrl}
+                      download={`stylesense-lookbook-${item.id}.jpg`}
+                      aria-label={`Download ${item.hairstyleName} preview`}
+                      className="inline-flex items-center justify-center rounded-full border border-[#E7E3DA] p-1.5 text-[#20211F] hover:border-[#B69A70]"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteLookbook(item.id)}
+                      aria-label={`Delete saved preview ${item.hairstyleName}`}
+                      className="ml-auto inline-flex items-center justify-center rounded-full border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       <BarberCardModal style={activeCard} onClose={() => setActiveCard(null)} />
       <EditBarberCardModal
         card={editingCard}
@@ -314,6 +458,11 @@ export default function SavedStylesPage() {
         onSaved={(updated) =>
           setCards((prev) => prev.map((c) => (c._id === updated._id ? updated : c)))
         }
+      />
+      <LookbookComparisonModal
+        item={activeLookbook}
+        onClose={() => setActiveLookbook(null)}
+        onOpenBarberCard={openLookbookBarberCard}
       />
     </div>
   );

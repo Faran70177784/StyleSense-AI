@@ -1,29 +1,89 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  BookmarkPlus,
+  Check,
   CheckCircle2,
+  ClipboardList,
   Download,
+  Info,
   Loader2,
   Palette,
   RotateCcw,
+  ShieldCheck,
+  Sparkles,
   Wand2,
 } from "lucide-react";
 import { BeforeAfterSlider } from "@/components/tryon/BeforeAfterSlider";
 import { AnalysisStepper } from "@/components/ui/AnalysisStepper";
+import { BarberCardModal, type BarberCardStyle } from "@/components/ui/BarberCardModal";
+import type { IBarberSpec } from "@/models/Style";
 
 const HAIR_COLOR_PRESETS = [
+  { name: "Natural Tone Preserve", hex: "" },
   { name: "Rich Espresso", hex: "#2b1b17" },
   { name: "Warm Chestnut", hex: "#6f3e26" },
   { name: "Honey Blonde", hex: "#c89d54" },
   { name: "Ash Brown", hex: "#5c5346" },
-  { name: "Deep Burgundy", hex: "#5e1d2b" },
   { name: "Copper Auburn", hex: "#9c3d1e" },
 ];
+
+interface CatalogueStyleItem {
+  _id: string;
+  slug: string;
+  name: string;
+  category: "men_hair" | "women_hair" | "beard";
+  description: string;
+  referenceImageUrl: string;
+  maintenanceLevel: string;
+  barberSpec: IBarberSpec;
+}
+
+interface SessionDetailsPayload {
+  session: {
+    id: string;
+    sourceImageUrl: string | null;
+    confirmedFaceShape: string | null;
+    topStyleName: string | null;
+  };
+  hairAnalysis?: {
+    userConfirmed?: {
+      hairTexture?: string;
+      hairLength?: string;
+      hairDensity?: string;
+    };
+    aiEstimates?: {
+      hairTexture?: string;
+      hairLength?: string;
+      hairDensity?: string;
+      currentColor?: string;
+    };
+  } | null;
+  recommendations?: Array<{
+    type: string;
+    items: Array<{
+      styleId?: { _id?: string; name?: string; slug?: string } | string;
+      rank: number;
+    }>;
+  }>;
+}
+
+interface TryOnCapabilitiesPayload {
+  externalEnabled: boolean;
+  providerConfigured: boolean;
+  activeProviderName: "cloudflare-flux2-klein-4b" | "replicate-instantid" | "fal-flux-dev" | null;
+  activeModelName: string | null;
+  dailyLimit: number;
+  dailyUsed: number;
+  remainingToday: number;
+  hasExternalConsentForSession: boolean;
+  hasStorageConsentForSession: boolean;
+}
 
 interface CachedHairMask {
   sourceUrl: string;
@@ -35,9 +95,46 @@ interface CachedHairMask {
   maskH: number;
 }
 
+interface GeneratedResultMeta {
+  tryOnJobId?: string;
+  hairstyleName: string;
+  beardName: string;
+  isLiveGenerative: boolean;
+  provider:
+    | "mediapipe-mask-recolor"
+    | "mediapipe-on-device-composite"
+    | "cloudflare-flux2-klein-4b"
+    | "replicate-instantid"
+    | "fal-flux-dev";
+  modelUsed: string;
+  prompt: string;
+}
+
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - edge0) / Math.max(1e-5, edge1 - edge0)));
   return t * t * (3 - 2 * t);
+}
+
+async function compressUrlToLookbookJpeg(url: string): Promise<string> {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error("Unable to prepare lookbook thumbnail."));
+    img.src = url;
+  });
+
+  const maxDim = 448;
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(128, Math.round(img.naturalWidth * scale));
+  const h = Math.max(128, Math.round(img.naturalHeight * scale));
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable.");
+  ctx.drawImage(img, 0, 0, w, h);
+  return c.toDataURL("image/jpeg", 0.78);
 }
 
 export default function VirtualTryOnPage() {
@@ -45,17 +142,36 @@ export default function VirtualTryOnPage() {
   const searchParams = useSearchParams();
   const analysisId = params.analysisId;
   const initialStyleId = searchParams.get("styleId") || "";
-  const initialType =
-    (searchParams.get("type") as "hair_color" | "hairstyle" | "beard") || "hair_color";
+  const rawType = searchParams.get("type");
+  const initialTab: "studio" | "hair_color" =
+    rawType === "hair_color" ? "hair_color" : "studio";
 
-  const [mode, setMode] = useState<"hair_color" | "hairstyle" | "beard">(initialType);
+  const [tab, setTab] = useState<"studio" | "hair_color">(initialTab);
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
-  const [selectedColor, setSelectedColor] = useState(HAIR_COLOR_PRESETS[1].hex);
+  const [resultMeta, setResultMeta] = useState<GeneratedResultMeta | null>(null);
+
+  const [sessionData, setSessionData] = useState<SessionDetailsPayload | null>(null);
+  const [styles, setStyles] = useState<CatalogueStyleItem[]>([]);
+  const [capabilities, setCapabilities] = useState<TryOnCapabilitiesPayload | null>(null);
+
+  const [selectedHairstyleId, setSelectedHairstyleId] = useState(initialStyleId);
+  const [selectedBeardId, setSelectedBeardId] = useState("clean_shaven");
+  const [customNotes, setCustomNotes] = useState("");
+  const [showPrompt, setShowPrompt] = useState(false);
+
+  const [selectedColor, setSelectedColor] = useState(HAIR_COLOR_PRESETS[2].hex);
+  const [studioTintHex, setStudioTintHex] = useState("");
   const [intensity, setIntensity] = useState(0.55);
+
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
+  const [generationStep, setGenerationStep] = useState(0);
   const [statusLabel, setStatusLabel] = useState("");
+  const [savingConsent, setSavingConsent] = useState(false);
+  const [savingLookbook, setSavingLookbook] = useState(false);
+  const [lookbookSavedId, setLookbookSavedId] = useState<string | null>(null);
+  const [activeBarberCard, setActiveBarberCard] = useState<BarberCardStyle | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -63,27 +179,160 @@ export default function VirtualTryOnPage() {
   const maskCacheRef = useRef<CachedHairMask | null>(null);
 
   useEffect(() => {
-    async function loadSession() {
+    let active = true;
+    async function loadWorkspace() {
       try {
-        const res = await fetch(`/api/analysis/${encodeURIComponent(analysisId)}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Could not load session.");
-        setSourceUrl(data.session.sourceImageUrl);
+        const [sessionRes, catRes, capRes] = await Promise.all([
+          fetch(`/api/analysis/${encodeURIComponent(analysisId)}`),
+          fetch("/api/catalogue"),
+          fetch(`/api/tryon/capabilities?sessionId=${encodeURIComponent(analysisId)}`),
+        ]);
+
+        const sessionJson = await sessionRes.json();
+        if (!sessionRes.ok) throw new Error(sessionJson.error || "Could not load session.");
+
+        const catJson = catRes.ok ? await catRes.json() : { styles: [] };
+        const capJson = capRes.ok ? await capRes.json() : null;
+
+        if (!active) return;
+
+        const loadedStyles: CatalogueStyleItem[] = Array.isArray(catJson.styles)
+          ? catJson.styles
+          : [];
+        setSessionData(sessionJson);
+        setSourceUrl(sessionJson.session?.sourceImageUrl ?? null);
+        setStyles(loadedStyles);
+        if (capJson) setCapabilities(capJson);
+
+        const hairOptions = loadedStyles.filter((s) => s.category !== "beard");
+        const beardOptions = loadedStyles.filter((s) => s.category === "beard");
+
+        const hairRecIds = extractRecIds(sessionJson.recommendations, "hairstyle");
+        const beardRecIds = extractRecIds(sessionJson.recommendations, "beard");
+
+        if (initialStyleId && hairOptions.some((s) => s._id === initialStyleId)) {
+          setSelectedHairstyleId(initialStyleId);
+        } else if (hairRecIds[0] && hairOptions.some((s) => s._id === hairRecIds[0])) {
+          setSelectedHairstyleId(hairRecIds[0]);
+        } else if (hairOptions[0]) {
+          setSelectedHairstyleId(hairOptions[0]._id);
+        }
+
+        if (initialStyleId && beardOptions.some((s) => s._id === initialStyleId)) {
+          setSelectedBeardId(initialStyleId);
+        } else if (beardRecIds[0] && beardOptions.some((s) => s._id === beardRecIds[0])) {
+          setSelectedBeardId(beardRecIds[0]);
+        }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load session.");
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load try-on studio.");
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
-    loadSession();
-  }, [analysisId]);
+    loadWorkspace();
+    return () => {
+      active = false;
+    };
+  }, [analysisId, initialStyleId]);
+
+  // Animate the 4-step generation stepper while processing is active
+  useEffect(() => {
+    if (!processing) {
+      setGenerationStep(0);
+      return;
+    }
+    setGenerationStep(1);
+    const t1 = setTimeout(() => setGenerationStep(2), 700);
+    const t2 = setTimeout(() => setGenerationStep(3), 1500);
+    const t3 = setTimeout(() => setGenerationStep(4), 2300);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
+  }, [processing]);
+
+  function extractRecIds(
+    recs: SessionDetailsPayload["recommendations"],
+    targetType: "hairstyle" | "beard"
+  ): string[] {
+    if (!Array.isArray(recs)) return [];
+    const block = recs.find((r) => r.type === targetType);
+    if (!block?.items) return [];
+    return block.items
+      .slice()
+      .sort((a, b) => a.rank - b.rank)
+      .map((item) =>
+        typeof item.styleId === "string" ? item.styleId : item.styleId?._id || ""
+      )
+      .filter(Boolean);
+  }
+
+  const recommendedHairIds = useMemo(
+    () => extractRecIds(sessionData?.recommendations, "hairstyle"),
+    [sessionData?.recommendations]
+  );
+  const recommendedBeardIds = useMemo(
+    () => extractRecIds(sessionData?.recommendations, "beard"),
+    [sessionData?.recommendations]
+  );
+
+  const hairstyleList = useMemo(
+    () => styles.filter((s) => s.category !== "beard"),
+    [styles]
+  );
+  const beardList = useMemo(
+    () => styles.filter((s) => s.category === "beard"),
+    [styles]
+  );
+
+  const selectedHairstyle = useMemo(
+    () => hairstyleList.find((s) => s._id === selectedHairstyleId) || hairstyleList[0] || null,
+    [hairstyleList, selectedHairstyleId]
+  );
+  const selectedBeard = useMemo(
+    () =>
+      selectedBeardId !== "clean_shaven"
+        ? beardList.find((s) => s._id === selectedBeardId) || null
+        : null,
+    [beardList, selectedBeardId]
+  );
+
+  const selectedBeardName = selectedBeard ? selectedBeard.name : "Clean-Shaven";
+
+  const generationSteps = useMemo(
+    () => [
+      "Analyzing facial geometry and skin tone",
+      `Sculpting hair architecture (${selectedHairstyle?.name || "selected style"})`,
+      `Blending facial hair and sideburns (${selectedBeardName})`,
+      "Harmonizing natural lighting and textures",
+    ],
+    [selectedHairstyle?.name, selectedBeardName]
+  );
+
+  function buildLocalPromptPreview(): string {
+    if (!selectedHairstyle) return "";
+    const spec = selectedHairstyle.barberSpec;
+    const hairTraits = sessionData?.hairAnalysis?.userConfirmed || sessionData?.hairAnalysis?.aiEstimates;
+    const faceShape = sessionData?.session?.confirmedFaceShape;
+    return (
+      `A crisp, photorealistic portrait of the exact person in the reference photo, wearing a ` +
+      `${selectedHairstyle.name} (${spec.topStyle}, ${spec.topLength}, ${spec.sideStyle}, ${spec.fadeType}) ` +
+      `${selectedBeard ? `and a ${selectedBeard.name}${selectedBeard.barberSpec.beardDetails ? ` with ${selectedBeard.barberSpec.beardDetails}` : ""}` : "with a clean-shaven jawline"}.` +
+      `${faceShape ? ` Tailored for ${faceShape} face shape` : ""}` +
+      `${hairTraits?.hairTexture && hairTraits.hairTexture !== "unknown" ? ` and ${hairTraits.hairTexture} hair` : ""}.` +
+      `${customNotes.trim() ? ` Notes: ${customNotes.trim()}.` : ""}`
+    );
+  }
 
   async function ensureHairMask(url: string): Promise<CachedHairMask> {
     if (maskCacheRef.current?.sourceUrl === url) {
       return maskCacheRef.current;
     }
 
-    setStatusLabel("Initializing on-device hair mask model (one-time per portrait)...");
+    setStatusLabel("Initializing on-device MediaPipe hair segmenter...");
     const img = new Image();
     img.crossOrigin = "anonymous";
     await new Promise<void>((resolve, reject) => {
@@ -126,13 +375,15 @@ export default function VirtualTryOnPage() {
     if (!hairMask) {
       segResult.close();
       segmenter.close();
-      throw new Error("Could not isolate hair region for colour preview.");
+      throw new Error("Could not isolate hair region for on-device preview.");
     }
 
     const maskArrCopy = new Float32Array(hairMask.getAsFloat32Array());
     const maskW = hairMask.width;
     const maskH = hairMask.height;
-    const basePixels = new Uint8ClampedArray(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+    const basePixels = new Uint8ClampedArray(
+      ctx.getImageData(0, 0, canvas.width, canvas.height).data
+    );
 
     segResult.close();
     segmenter.close();
@@ -150,29 +401,27 @@ export default function VirtualTryOnPage() {
     return cached;
   }
 
-  async function runHairColorPreview() {
-    if (!sourceUrl || !canvasRef.current) return;
-    setProcessing(true);
-    setError("");
-    setNotice("");
+  async function renderOnDeviceHairPreview(targetHex: string, tintStrength: number): Promise<string> {
+    if (!sourceUrl || !canvasRef.current) {
+      throw new Error("Select a portrait first to render an on-device preview.");
+    }
+    const cached = await ensureHairMask(sourceUrl);
+    setStatusLabel("Harmonizing strand lighting & edges locally...");
 
-    try {
-      const cached = await ensureHairMask(sourceUrl);
-      setStatusLabel("Blending shade with hair strand highlights...");
+    const canvas = canvasRef.current;
+    canvas.width = cached.width;
+    canvas.height = cached.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable.");
 
-      const canvas = canvasRef.current;
-      canvas.width = cached.width;
-      canvas.height = cached.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Canvas unavailable.");
+    const outputData = ctx.createImageData(cached.width, cached.height);
+    outputData.data.set(cached.basePixels);
+    const pixels = outputData.data;
 
-      const outputData = ctx.createImageData(cached.width, cached.height);
-      outputData.data.set(cached.basePixels);
-      const pixels = outputData.data;
-
-      const rT = parseInt(selectedColor.slice(1, 3), 16);
-      const gT = parseInt(selectedColor.slice(3, 5), 16);
-      const bT = parseInt(selectedColor.slice(5, 7), 16);
+    if (targetHex) {
+      const rT = parseInt(targetHex.slice(1, 3), 16);
+      const gT = parseInt(targetHex.slice(3, 5), 16);
+      const bT = parseInt(targetHex.slice(5, 7), 16);
       const targetLum = (0.299 * rT + 0.587 * gT + 0.114 * bT) / 255;
 
       for (let y = 0; y < cached.height; y++) {
@@ -186,19 +435,20 @@ export default function VirtualTryOnPage() {
             const gS = pixels[idx + 1];
             const bS = pixels[idx + 2];
 
-            // Soft edge feathering & warm skin-tone transition guard to prevent hairline/temple spill
             let edgeWeight = smoothstep(0.52, 0.84, prob);
             const looksWarmSkin = rS > gS + 14 && gS > bS + 10 && rS > 110;
             if (prob < 0.78 && looksWarmSkin) {
               edgeWeight *= 0.25;
             }
 
-            const alpha = edgeWeight * intensity;
+            const alpha = edgeWeight * tintStrength;
             if (alpha > 0.01) {
               const srcLum = (0.299 * rS + 0.587 * gS + 0.114 * bS) / 255;
-              // Gentle highlight preservation & lift so lighter tones stay rich rather than muddy on dark hair
               const liftedLum = srcLum + Math.max(0, targetLum - srcLum) * 0.34 * edgeWeight;
-              const factor = Math.max(0.32, Math.min(1.45, liftedLum / Math.max(0.18, targetLum) * 0.95));
+              const factor = Math.max(
+                0.32,
+                Math.min(1.45, (liftedLum / Math.max(0.18, targetLum)) * 0.95)
+              );
               pixels[idx] = Math.round(rS * (1 - alpha) + Math.min(255, rT * factor) * alpha);
               pixels[idx + 1] = Math.round(gS * (1 - alpha) + Math.min(255, gT * factor) * alpha);
               pixels[idx + 2] = Math.round(bS * (1 - alpha) + Math.min(255, bT * factor) * alpha);
@@ -206,10 +456,53 @@ export default function VirtualTryOnPage() {
           }
         }
       }
+    } else {
+      // Natural tone clarity pass: gently boosts localized strand contrast inside hair mask only
+      for (let y = 0; y < cached.height; y++) {
+        const my = Math.min(cached.maskH - 1, Math.floor((y / cached.height) * cached.maskH));
+        for (let x = 0; x < cached.width; x++) {
+          const mx = Math.min(cached.maskW - 1, Math.floor((x / cached.width) * cached.maskW));
+          const prob = cached.maskArr[my * cached.maskW + mx];
+          if (prob > 0.56) {
+            const idx = (y * cached.width + x) * 4;
+            const w = smoothstep(0.56, 0.88, prob) * 0.14;
+            pixels[idx] = Math.min(255, Math.max(0, Math.round((pixels[idx] - 128) * (1 + w) + 128)));
+            pixels[idx + 1] = Math.min(
+              255,
+              Math.max(0, Math.round((pixels[idx + 1] - 128) * (1 + w) + 128))
+            );
+            pixels[idx + 2] = Math.min(
+              255,
+              Math.max(0, Math.round((pixels[idx + 2] - 128) * (1 + w) + 128))
+            );
+          }
+        }
+      }
+    }
 
-      ctx.putImageData(outputData, 0, 0);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+    ctx.putImageData(outputData, 0, 0);
+    return canvas.toDataURL("image/jpeg", 0.9);
+  }
+
+  async function runHairColorPreview() {
+    if (!sourceUrl || !canvasRef.current) return;
+    setProcessing(true);
+    setError("");
+    setNotice("");
+    setLookbookSavedId(null);
+
+    try {
+      const hex = selectedColor || HAIR_COLOR_PRESETS[2].hex;
+      const dataUrl = await renderOnDeviceHairPreview(hex, intensity);
       setResultUrl(dataUrl);
+      setResultMeta({
+        hairstyleName: selectedHairstyle?.name || "Custom Hair Colour",
+        beardName: selectedBeardName,
+        isLiveGenerative: false,
+        provider: "mediapipe-mask-recolor",
+        modelUsed: "mediapipe-hair-segmenter",
+        prompt: buildLocalPromptPreview(),
+      });
       setNotice(
         "On-device hair-colour tint preview generated locally. Colour tinting previews shade direction and does not alter 3D haircut geometry."
       );
@@ -221,13 +514,72 @@ export default function VirtualTryOnPage() {
     }
   }
 
-  async function runGenerativeInpaint() {
-    if (!sourceUrl) return;
+  async function runOnDeviceStylePreview() {
+    if (!sourceUrl || !selectedHairstyle) return;
     setProcessing(true);
     setError("");
     setNotice("");
+    setLookbookSavedId(null);
 
     try {
+      const dataUrl = await renderOnDeviceHairPreview(studioTintHex, 0.48);
+      setResultUrl(dataUrl);
+      setResultMeta({
+        hairstyleName: selectedHairstyle.name,
+        beardName: selectedBeardName,
+        isLiveGenerative: false,
+        provider: "mediapipe-on-device-composite",
+        modelUsed: "mediapipe-hair-segmenter-on-device",
+        prompt: buildLocalPromptPreview(),
+      });
+      setNotice(
+        `On-Device Preview rendered for ${selectedHairstyle.name} + ${selectedBeardName}. Note: browser segmentation adjusts hair framing/tone locally and does not synthesize 3D facial hair changes.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "On-device preview failed.");
+    } finally {
+      setProcessing(false);
+      setStatusLabel("");
+    }
+  }
+
+  async function grantExternalConsentForSession() {
+    setSavingConsent(true);
+    setError("");
+    try {
+      const res = await fetch("/api/consent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: analysisId,
+          processForAnalysis: true,
+          storeImageForHistory: Boolean(capabilities?.hasStorageConsentForSession),
+          externalGenerativePreview: true,
+          academicEvaluationUse: false,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to update consent.");
+      setCapabilities((prev) =>
+        prev ? { ...prev, hasExternalConsentForSession: true } : prev
+      );
+      setNotice("External generative preview opt-in consent saved for this session.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not record consent.");
+    } finally {
+      setSavingConsent(false);
+    }
+  }
+
+  async function runGenerativeTryOn() {
+    if (!sourceUrl || !selectedHairstyle) return;
+    setProcessing(true);
+    setError("");
+    setNotice("");
+    setLookbookSavedId(null);
+
+    try {
+      setStatusLabel("Preparing resized portrait (<= 512px) for secure generation...");
       const img = new Image();
       img.crossOrigin = "anonymous";
       await new Promise<void>((resolve, reject) => {
@@ -243,16 +595,18 @@ export default function VirtualTryOnPage() {
       const imgCanvas = document.createElement("canvas");
       imgCanvas.width = targetW;
       imgCanvas.height = targetH;
-      const ictx = imgCanvas.getContext("2d")!;
+      const ictx = imgCanvas.getContext("2d");
+      if (!ictx) throw new Error("Canvas context unavailable.");
       ictx.drawImage(img, 0, 0, targetW, targetH);
 
-      const res = await fetch("/api/tryon", {
+      const res = await fetch("/api/tryon/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionId: analysisId,
-          styleId: initialStyleId || undefined,
-          tryOnType: mode,
+          analysisId,
+          hairstyleId: selectedHairstyle._id,
+          beardId: selectedBeardId,
+          customNotes: customNotes.trim() || undefined,
           width: targetW,
           height: targetH,
           resizedImageBase64: imgCanvas.toDataURL("image/jpeg", 0.9),
@@ -260,31 +614,131 @@ export default function VirtualTryOnPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Generative try-on failed.");
+      if (!res.ok) {
+        if (data.code === "TRYON_DISABLED") {
+          setError(
+            `${data.error} Click "Preview Style & Tone On-Device" below for instant in-browser visualization.`
+          );
+          return;
+        }
+        throw new Error(data.error || "Generative try-on failed.");
+      }
 
       setResultUrl(data.resultImageUrl);
-      setNotice(data.disclaimer || "AI simulation preview generated.");
+      setResultMeta({
+        tryOnJobId: data.tryOnId,
+        hairstyleName: data.hairstyleName,
+        beardName: data.beardName,
+        isLiveGenerative: true,
+        provider: data.provider,
+        modelUsed: data.modelUsed,
+        prompt: data.prompt,
+      });
+      if (typeof data.quotaRemaining === "number") {
+        setCapabilities((prev) =>
+          prev ? { ...prev, remainingToday: data.quotaRemaining } : prev
+        );
+      }
+      setNotice(data.disclaimer || "Generative AI preview completed.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Virtual try-on failed.");
+      setError(err instanceof Error ? err.message : "Generative try-on failed.");
     } finally {
       setProcessing(false);
+      setStatusLabel("");
     }
+  }
+
+  async function handleSaveToLookbook() {
+    if (!resultUrl || !selectedHairstyle || !resultMeta) return;
+    setSavingLookbook(true);
+    setError("");
+    try {
+      const compactPreview = resultUrl.startsWith("data:image/")
+        ? await compressUrlToLookbookJpeg(resultUrl)
+        : resultUrl.startsWith("/api/images/")
+        ? undefined
+        : await compressUrlToLookbookJpeg(resultUrl);
+
+      const res = await fetch("/api/tryon/lookbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          analysisId,
+          hairstyleId: selectedHairstyle._id,
+          beardId: selectedBeardId,
+          tryOnJobId: resultMeta.tryOnJobId,
+          provider: resultMeta.provider,
+          modelUsed: resultMeta.modelUsed,
+          prompt: resultMeta.prompt,
+          customNotes: customNotes.trim() || undefined,
+          renderedImageBase64: compactPreview,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to save to Lookbook.");
+      setLookbookSavedId(json.id);
+      setResultMeta((prev) => (prev ? { ...prev, tryOnJobId: json.id } : prev));
+      setNotice("Saved to your personal Try-On Lookbook under Saved Styles & Dashboard.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save to Lookbook.");
+    } finally {
+      setSavingLookbook(false);
+    }
+  }
+
+  function openLinkedBarberCard() {
+    if (!selectedHairstyle) return;
+    const hairTraits =
+      sessionData?.hairAnalysis?.userConfirmed || sessionData?.hairAnalysis?.aiEstimates;
+    const traitSummary = hairTraits
+      ? [hairTraits.hairTexture, hairTraits.hairLength, hairTraits.hairDensity]
+          .filter((v) => v && v !== "unknown")
+          .join(" · ")
+      : undefined;
+
+    setActiveBarberCard({
+      name: selectedHairstyle.name,
+      category: selectedHairstyle.category,
+      referenceImageUrl: selectedHairstyle.referenceImageUrl,
+      maintenanceLevel: selectedHairstyle.maintenanceLevel,
+      confirmedFaceShape: sessionData?.session?.confirmedFaceShape,
+      hairCharacteristics: traitSummary,
+      sessionId: analysisId,
+      hairstyleId: selectedHairstyle._id,
+      beardStyleId: selectedBeard?._id ?? null,
+      tryOnJobId: resultMeta?.tryOnJobId ?? null,
+      tryOnPreviewUrl: resultUrl && resultUrl.length < 250000 ? resultUrl : null,
+      barberSpec: {
+        ...selectedHairstyle.barberSpec,
+        beardDetails: selectedBeard
+          ? `${selectedBeard.name}: ${
+              selectedBeard.barberSpec.beardDetails || selectedBeard.barberSpec.topStyle
+            }`
+          : "Clean-Shaven (sharp cheek & neck clean-up)",
+      },
+    });
   }
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="mx-auto max-w-5xl space-y-6">
         <div className="h-16 animate-pulse rounded-2xl border border-[#E7E3DA] bg-white/80" />
         <div className="grid gap-6 md:grid-cols-12">
-          <div className="h-96 animate-pulse rounded-3xl border border-[#E7E3DA] bg-white/80 md:col-span-7" />
-          <div className="h-80 animate-pulse rounded-3xl border border-[#E7E3DA] bg-white/80 md:col-span-5" />
+          <div className="aspect-[3/4] max-h-[560px] animate-pulse rounded-3xl border border-[#E7E3DA] bg-white/80 md:col-span-7" />
+          <div className="h-[460px] animate-pulse rounded-3xl border border-[#E7E3DA] bg-white/80 md:col-span-5" />
         </div>
       </div>
     );
   }
 
+  const sliderAfterLabel = resultMeta
+    ? resultMeta.isLiveGenerative
+      ? `AI Preview: ${resultMeta.hairstyleName} + ${resultMeta.beardName}`
+      : `On-Device Preview: ${resultMeta.hairstyleName}`
+    : "Preview";
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <AnalysisStepper currentStep={4} sessionId={analysisId} />
 
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -296,45 +750,183 @@ export default function VirtualTryOnPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to Recommendations
           </Link>
-          <h1 className="font-display mt-1 text-3xl font-semibold text-[#20211F]">
-            Virtual Try-On Studio
-          </h1>
-          <p className="text-xs text-[#5F5E57]">
-            Preview hair colour shades locally on-device with soft edge feathering and a draggable Before/After comparison.
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-3xl font-semibold text-[#20211F]">
+              Virtual Try-On Studio
+            </h1>
+            {sessionData?.session?.confirmedFaceShape && (
+              <span className="rounded-full border border-[#E7E3DA] bg-white px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#737A66]">
+                {sessionData.session.confirmedFaceShape} Face
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs text-[#5F5E57]">
+            Confirm your target hairstyle and beard pairing, inspect the Before/After slider, and save to your Lookbook or Barber Card.
           </p>
         </div>
 
         <div className="inline-flex gap-1 rounded-full border border-[#E7E3DA] bg-white p-1">
           {(
             [
-              { id: "hair_color", label: "Hair Colour" },
-              { id: "hairstyle", label: "Hairstyle" },
-              { id: "beard", label: "Beard" },
+              { id: "studio", label: "Style & Beard Studio" },
+              { id: "hair_color", label: "Hair Colour Tint" },
             ] as const
-          ).map((m) => (
+          ).map((item) => (
             <button
-              key={m.id}
+              key={item.id}
               type="button"
               onClick={() => {
-                setMode(m.id);
+                setTab(item.id);
                 setError("");
               }}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                mode === m.id
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                tab === item.id
                   ? "bg-[#242521] text-[#F7F5F0]"
                   : "text-[#5F5E57] hover:bg-[#F7F5F0] hover:text-[#20211F]"
               }`}
             >
-              {m.label}
+              {item.label}
             </button>
           ))}
         </div>
       </div>
 
       <div className="grid gap-6 md:grid-cols-12">
-        <div className="md:col-span-7">
-          {sourceUrl && resultUrl ? (
-            <BeforeAfterSlider beforeUrl={sourceUrl} afterUrl={resultUrl} />
+        {/* Left Viewport: Portrait / Skeleton Stepper / Before-After Slider */}
+        <div className="space-y-4 md:col-span-7">
+          {processing ? (
+            <div
+              aria-busy="true"
+              className="flex aspect-[3/4] max-h-[620px] w-full flex-col justify-between rounded-3xl border border-[#E7E3DA] bg-[#1A1B18] p-6 text-[#F7F5F0] shadow-xs"
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#B69A70]">
+                  <Sparkles className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
+                  Rendering Visualization
+                </span>
+                <span className="text-xs text-[#F7F5F0]/70">
+                  Step {Math.max(1, generationStep)} of 4
+                </span>
+              </div>
+
+              <div className="my-auto flex flex-col items-center gap-4 text-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#B69A70]/40 bg-white/5">
+                  <Loader2 className="h-8 w-8 animate-spin text-[#B69A70]" aria-hidden="true" />
+                </div>
+                <p className="font-display text-lg font-medium text-[#F7F5F0]">
+                  {statusLabel || generationSteps[Math.max(0, generationStep - 1)]}
+                </p>
+              </div>
+
+              <ol className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-4 text-xs">
+                {generationSteps.map((stepText, idx) => {
+                  const stepNum = idx + 1;
+                  const done = generationStep > stepNum;
+                  const active = generationStep === stepNum;
+                  return (
+                    <li
+                      key={stepText}
+                      className={`flex items-center gap-2.5 ${
+                        done
+                          ? "text-[#A3B18A]"
+                          : active
+                          ? "font-semibold text-white"
+                          : "text-white/45"
+                      }`}
+                    >
+                      {done ? (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-[#A3B18A]" aria-hidden="true" />
+                      ) : active ? (
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#B69A70]" aria-hidden="true" />
+                      ) : (
+                        <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/25" />
+                      )}
+                      <span>{stepText}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ) : sourceUrl && resultUrl ? (
+            <div className="space-y-3">
+              <BeforeAfterSlider
+                beforeUrl={sourceUrl}
+                afterUrl={resultUrl}
+                beforeLabel="Original"
+                afterLabel={sliderAfterLabel}
+              />
+
+              {/* Post-generation action toolbar */}
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E7E3DA] bg-white p-3">
+                <a
+                  href={resultUrl}
+                  download={`stylesense-preview-${analysisId}.jpg`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-4 py-2 text-xs font-semibold text-[#20211F] hover:border-[#B69A70]"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Download Preview
+                </a>
+                <button
+                  type="button"
+                  disabled={savingLookbook || Boolean(lookbookSavedId)}
+                  onClick={handleSaveToLookbook}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#B69A70] bg-[#B69A70]/15 px-4 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#B69A70]/25 disabled:opacity-65"
+                >
+                  {savingLookbook ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : lookbookSavedId ? (
+                    <Check className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
+                  ) : (
+                    <BookmarkPlus className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
+                  )}
+                  {lookbookSavedId ? "Saved to Lookbook" : "Save to Lookbook"}
+                </button>
+                <button
+                  type="button"
+                  onClick={openLinkedBarberCard}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#242521] px-4 py-2 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
+                >
+                  <ClipboardList className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
+                  Print Barber Card
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResultUrl(null);
+                    setResultMeta(null);
+                    setLookbookSavedId(null);
+                    setNotice("");
+                  }}
+                  aria-label="Reset comparison"
+                  className="ml-auto inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] px-3 py-2 text-xs font-semibold text-[#5F5E57] hover:bg-[#F7F5F0] hover:text-[#20211F]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reset
+                </button>
+              </div>
+
+              {resultMeta && (
+                <div className="rounded-2xl border border-[#E7E3DA] bg-white px-4 py-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#20211F]">
+                      Model: <span className="font-mono text-[11px] text-[#737A66]">{resultMeta.modelUsed}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowPrompt((v) => !v)}
+                      className="text-[11px] font-semibold text-[#737A66] underline-offset-4 hover:underline"
+                    >
+                      {showPrompt ? "Hide Specifications Prompt" : "View Specifications Prompt"}
+                    </button>
+                  </div>
+                  {showPrompt && (
+                    <p className="mt-2 rounded-xl bg-[#F7F5F0] p-2.5 text-[11px] leading-relaxed text-[#5F5E57]">
+                      {resultMeta.prompt}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           ) : sourceUrl ? (
             <div className="overflow-hidden rounded-3xl border border-[#E7E3DA] bg-[#1A1B18] p-2 shadow-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -350,9 +942,7 @@ export default function VirtualTryOnPage() {
                 Private Ephemeral Session
               </p>
               <p className="mt-2 text-xs leading-relaxed text-[#5F5E57]">
-                Your session photo was analyzed privately without cloud storage. Select a local
-                portrait below to preview hair shades directly inside your browser — the image never
-                leaves your device.
+                Your portrait was analyzed without cloud image storage. Select a local portrait photo below to test hairstyles, beard pairings, and hair tones directly in your browser.
               </p>
               <label className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#242521] px-5 py-2.5 text-xs font-semibold text-[#F7F5F0] transition-colors hover:bg-[#2F312B]">
                 Select Local Portrait
@@ -366,6 +956,8 @@ export default function VirtualTryOnPage() {
                       maskCacheRef.current = null;
                       setSourceUrl(URL.createObjectURL(f));
                       setResultUrl(null);
+                      setResultMeta(null);
+                      setLookbookSavedId(null);
                       setError("");
                     }
                   }}
@@ -376,9 +968,288 @@ export default function VirtualTryOnPage() {
           <canvas ref={canvasRef} className="hidden" />
         </div>
 
+        {/* Right Column: Interactive Selector & Controls */}
         <div className="space-y-4 md:col-span-5">
           <div className="space-y-4 rounded-3xl border border-[#E7E3DA] bg-white p-6 shadow-xs">
-            {mode === "hair_color" ? (
+            {tab === "studio" ? (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Wand2 className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
+                    <h2 className="font-display text-lg font-semibold text-[#20211F]">
+                      Confirm Your Desired Look
+                    </h2>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      capabilities?.providerConfigured
+                        ? "bg-[#737A66]/15 text-[#20211F]"
+                        : "bg-[#B69A70]/20 text-[#20211F]"
+                    }`}
+                  >
+                    {capabilities?.providerConfigured ? "Live AI Ready" : "On-Device Mode"}
+                  </span>
+                </div>
+
+                {/* Hairstyle Selector */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="tryon-hairstyle-select"
+                    className="block text-xs font-semibold text-[#20211F]"
+                  >
+                    1. Target Hairstyle
+                  </label>
+                  <select
+                    id="tryon-hairstyle-select"
+                    value={selectedHairstyle?._id || ""}
+                    onChange={(e) => {
+                      setSelectedHairstyleId(e.target.value);
+                      setLookbookSavedId(null);
+                    }}
+                    className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-xs font-medium text-[#20211F] focus:border-[#737A66] focus:outline-none"
+                  >
+                    {recommendedHairIds.length > 0 && (
+                      <optgroup label="Recommended for Your Profile">
+                        {hairstyleList
+                          .filter((s) => recommendedHairIds.includes(s._id))
+                          .map((s) => (
+                            <option key={s._id} value={s._id}>
+                              ★ {s.name} ({s.maintenanceLevel} maint.)
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                    <optgroup label="All Catalogue Hairstyles">
+                      {hairstyleList
+                        .filter((s) => !recommendedHairIds.includes(s._id))
+                        .map((s) => (
+                          <option key={s._id} value={s._id}>
+                            {s.name} ({s.category.replace("_", " ")})
+                          </option>
+                        ))}
+                    </optgroup>
+                  </select>
+
+                  {recommendedHairIds.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {hairstyleList
+                        .filter((s) => recommendedHairIds.includes(s._id))
+                        .slice(0, 3)
+                        .map((s) => (
+                          <button
+                            key={s._id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedHairstyleId(s._id);
+                              setLookbookSavedId(null);
+                            }}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                              selectedHairstyle?._id === s._id
+                                ? "bg-[#242521] text-[#F7F5F0]"
+                                : "border border-[#E7E3DA] bg-[#FCFBF8] text-[#5F5E57] hover:border-[#B69A70]"
+                            }`}
+                          >
+                            {s.name}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Beard Pairing Selector */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="tryon-beard-select"
+                    className="block text-xs font-semibold text-[#20211F]"
+                  >
+                    2. Beard Pairing
+                  </label>
+                  <select
+                    id="tryon-beard-select"
+                    value={selectedBeardId}
+                    onChange={(e) => {
+                      setSelectedBeardId(e.target.value);
+                      setLookbookSavedId(null);
+                    }}
+                    className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-xs font-medium text-[#20211F] focus:border-[#737A66] focus:outline-none"
+                  >
+                    <option value="clean_shaven">Clean-Shaven (No Facial Hair)</option>
+                    {recommendedBeardIds.length > 0 && (
+                      <optgroup label="Recommended Pairings">
+                        {beardList
+                          .filter((s) => recommendedBeardIds.includes(s._id))
+                          .map((s) => (
+                            <option key={s._id} value={s._id}>
+                              ★ {s.name}
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                    <optgroup label="All Beard Styles">
+                      {beardList
+                        .filter((s) => !recommendedBeardIds.includes(s._id))
+                        .map((s) => (
+                          <option key={s._id} value={s._id}>
+                            {s.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  </select>
+                </div>
+
+                {/* Optional Hair Tone Accent + Barber Notes */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="tryon-tone-select"
+                      className="block text-[11px] font-semibold text-[#20211F]"
+                    >
+                      Tone Harmony (On-Device)
+                    </label>
+                    <select
+                      id="tryon-tone-select"
+                      value={studioTintHex}
+                      onChange={(e) => setStudioTintHex(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-2.5 py-2 text-xs text-[#20211F]"
+                    >
+                      {HAIR_COLOR_PRESETS.map((p) => (
+                        <option key={p.name} value={p.hex}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="tryon-custom-notes"
+                      className="block text-[11px] font-semibold text-[#20211F]"
+                    >
+                      Barber Notes (Optional)
+                    </label>
+                    <input
+                      id="tryon-custom-notes"
+                      type="text"
+                      maxLength={240}
+                      value={customNotes}
+                      onChange={(e) => setCustomNotes(e.target.value)}
+                      placeholder="e.g. keep temples tapered"
+                      className="mt-1 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-2.5 py-2 text-xs text-[#20211F] placeholder:text-[#8E8C84]"
+                    />
+                  </div>
+                </div>
+
+                {/* Selected Spec Mini Summary */}
+                {selectedHairstyle && (
+                  <div className="rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-3 text-[11px] text-[#5F5E57]">
+                    <p className="font-semibold text-[#20211F]">
+                      Barber Spec: {selectedHairstyle.barberSpec.topLength} ·{" "}
+                      {selectedHairstyle.barberSpec.fadeType}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2">
+                      Sides: {selectedHairstyle.barberSpec.sideStyle} · Beard: {selectedBeardName}
+                    </p>
+                  </div>
+                )}
+
+                {/* Consent & Provider Honesty Box */}
+                {capabilities?.providerConfigured ? (
+                  <div className="space-y-2.5 rounded-2xl border border-[#737A66]/30 bg-[#737A66]/10 p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#20211F]">
+                        <ShieldCheck className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
+                        External Provider: {capabilities.activeProviderName}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#737A66]">
+                        {capabilities.remainingToday}/{capabilities.dailyLimit} left today
+                      </span>
+                    </div>
+                    {!capabilities.hasExternalConsentForSession && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] leading-relaxed text-[#5F5E57]">
+                          Opt-in consent is required before sending a resized (512px) portrait to the external generator.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={savingConsent}
+                          onClick={grantExternalConsentForSession}
+                          className="rounded-full border border-[#737A66] bg-white px-3 py-1 text-[11px] font-semibold text-[#20211F] hover:bg-[#F7F5F0]"
+                        >
+                          {savingConsent
+                            ? "Recording Consent..."
+                            : "Grant External Try-On Consent"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2 rounded-2xl border border-[#E7E3DA] bg-[#F7F5F0] p-3 text-[11px] leading-relaxed text-[#5F5E57]">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#737A66]" aria-hidden="true" />
+                    <span>
+                      Live external generative try-on is disabled (zero-budget mode:{" "}
+                      <code className="font-mono text-[#20211F]">ENABLE_EXPERIMENTAL_FLUX2_TRYON=false</code>
+                      ).{" "}
+                      <strong className="text-[#20211F]">On-Device Preview</strong> runs privately inside your browser using MediaPipe without using daily quota.
+                    </span>
+                  </div>
+                )}
+
+                {/* Primary Actions */}
+                <div className="space-y-2">
+                  {capabilities?.providerConfigured ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={
+                          processing ||
+                          !sourceUrl ||
+                          !selectedHairstyle ||
+                          !capabilities.hasExternalConsentForSession
+                        }
+                        onClick={runGenerativeTryOn}
+                        className="flex w-full items-center justify-center gap-2 rounded-full bg-[#242521] px-5 py-3 text-sm font-semibold text-[#F7F5F0] transition-colors hover:bg-[#2F312B] disabled:opacity-50"
+                      >
+                        {processing && (
+                          <Loader2 className="h-4 w-4 animate-spin text-[#B69A70]" aria-hidden="true" />
+                        )}
+                        <Sparkles className="h-4 w-4 text-[#B69A70]" aria-hidden="true" />
+                        Generate AI Hairstyle &amp; Beard Preview
+                      </button>
+                      <button
+                        type="button"
+                        disabled={processing || !sourceUrl || !selectedHairstyle}
+                        onClick={runOnDeviceStylePreview}
+                        className="flex w-full items-center justify-center gap-2 rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-5 py-2.5 text-xs font-semibold text-[#20211F] transition-colors hover:border-[#B69A70] disabled:opacity-50"
+                      >
+                        Run Instant On-Device Preview (No Quota)
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={processing || !sourceUrl || !selectedHairstyle}
+                        onClick={runOnDeviceStylePreview}
+                        className="flex w-full items-center justify-center gap-2 rounded-full bg-[#242521] px-5 py-3 text-sm font-semibold text-[#F7F5F0] transition-colors hover:bg-[#2F312B] disabled:opacity-50"
+                      >
+                        {processing && (
+                          <Loader2 className="h-4 w-4 animate-spin text-[#B69A70]" aria-hidden="true" />
+                        )}
+                        Preview Style &amp; Tone On-Device
+                      </button>
+                      <button
+                        type="button"
+                        disabled={processing || !sourceUrl || !selectedHairstyle}
+                        onClick={openLinkedBarberCard}
+                        className="flex w-full items-center justify-center gap-2 rounded-full border border-[#B69A70] bg-[#B69A70]/15 px-5 py-2.5 text-xs font-semibold text-[#20211F] transition-colors hover:bg-[#B69A70]/25 disabled:opacity-50"
+                      >
+                        <ClipboardList className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
+                        Open Paired Barber Card
+                      </button>
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
               <>
                 <div className="flex items-center gap-2">
                   <Palette className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
@@ -387,7 +1258,7 @@ export default function VirtualTryOnPage() {
                   </h2>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  {HAIR_COLOR_PRESETS.map((c) => (
+                  {HAIR_COLOR_PRESETS.filter((p) => Boolean(p.hex)).map((c) => (
                     <button
                       key={c.hex}
                       type="button"
@@ -425,60 +1296,10 @@ export default function VirtualTryOnPage() {
                   onClick={runHairColorPreview}
                   className="flex w-full items-center justify-center gap-2 rounded-full bg-[#242521] px-5 py-3 text-sm font-semibold text-[#F7F5F0] transition-colors hover:bg-[#2F312B] disabled:opacity-50"
                 >
-                  {processing && <Loader2 className="h-4 w-4 animate-spin text-[#B69A70]" aria-hidden="true" />}
+                  {processing && (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#B69A70]" aria-hidden="true" />
+                  )}
                   {processing ? statusLabel || "Applying Hair Shade..." : "Apply Hair Colour"}
-                </button>
-                {resultUrl && (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setResultUrl(null);
-                        setNotice("");
-                      }}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#E7E3DA] px-3 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#F7F5F0]"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Reset
-                    </button>
-                    <a
-                      href={resultUrl}
-                      download={`stylesense-hair-color-${analysisId}.jpg`}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#B69A70] bg-[#B69A70]/15 px-3 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#B69A70]/25"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      Download
-                    </a>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Wand2 className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
-                    <h2 className="font-display text-lg font-semibold text-[#20211F]">
-                      Experimental {mode === "beard" ? "Beard" : "Hairstyle"} Preview
-                    </h2>
-                  </div>
-                  <span className="rounded-full bg-[#B69A70]/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#20211F]">
-                    Experimental
-                  </span>
-                </div>
-                <p className="text-xs leading-relaxed text-[#5F5E57]">
-                  External generative try-on is disabled by default for privacy and zero-budget
-                  evaluation unless explicitly enabled and consented per session.
-                </p>
-                <button
-                  type="button"
-                  disabled={processing || !sourceUrl}
-                  onClick={runGenerativeInpaint}
-                  className="flex w-full items-center justify-center gap-2 rounded-full bg-[#242521] px-5 py-3 text-sm font-semibold text-[#F7F5F0] transition-colors hover:bg-[#2F312B] disabled:opacity-50"
-                >
-                  {processing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {processing
-                    ? "Requesting Experimental Preview..."
-                    : `Try Experimental ${mode} Preview`}
                 </button>
               </>
             )}
@@ -489,9 +1310,20 @@ export default function VirtualTryOnPage() {
                 className="flex items-start gap-2 rounded-xl border border-[#737A66]/30 bg-[#737A66]/10 p-3 text-xs text-[#20211F]"
               >
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#737A66]" aria-hidden="true" />
-                <span>{notice}</span>
+                <div className="space-y-1">
+                  <p>{notice}</p>
+                  {lookbookSavedId && (
+                    <Link
+                      href="/saved#lookbook"
+                      className="inline-block font-semibold text-[#737A66] underline underline-offset-4"
+                    >
+                      View in Saved Try-On Previews →
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
+
             {error && (
               <div
                 role="alert"
@@ -503,12 +1335,14 @@ export default function VirtualTryOnPage() {
             )}
 
             <p className="text-[11px] leading-relaxed text-[#5F5E57]">
-              <strong className="text-[#20211F]">Advisory:</strong> Virtual previews are visual
-              guidance aids; actual salon colour uptake depends on natural pigment and lighting.
+              <strong className="text-[#20211F]">Disclaimer:</strong> Preview for visualization only;
+              actual results depend on natural hair density, texture, and growth patterns.
             </p>
           </div>
         </div>
       </div>
+
+      <BarberCardModal style={activeBarberCard} onClose={() => setActiveBarberCard(null)} />
     </div>
   );
 }

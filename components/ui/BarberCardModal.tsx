@@ -13,6 +13,11 @@ export interface BarberCardStyle {
   barberSpec: IBarberSpec;
   confirmedFaceShape?: string | null;
   hairCharacteristics?: string | null;
+  sessionId?: string | null;
+  hairstyleId?: string | null;
+  beardStyleId?: string | null;
+  tryOnJobId?: string | null;
+  tryOnPreviewUrl?: string | null;
 }
 
 export function BarberCardModal({
@@ -85,6 +90,11 @@ export function BarberCardModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          sessionId: style.sessionId || undefined,
+          hairstyleId: style.hairstyleId || undefined,
+          beardStyleId: style.beardStyleId || undefined,
+          tryOnJobId: style.tryOnJobId || undefined,
+          tryOnPreviewUrl: style.tryOnPreviewUrl || undefined,
           hairstyleName: style.name,
           faceShapeEstimate: style.confirmedFaceShape || undefined,
           hairCharacteristics: style.hairCharacteristics || undefined,
@@ -157,6 +167,19 @@ export function BarberCardModal({
               alt={style.name}
               className="h-20 w-20 shrink-0 rounded-2xl bg-[#F7F5F0] object-cover ring-1 ring-[#E7E3DA]"
             />
+            {style.tryOnPreviewUrl && (
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-[#F7F5F0] ring-2 ring-[#B69A70]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={style.tryOnPreviewUrl}
+                  alt={`Try-on visualization for ${style.name}`}
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute inset-x-0 bottom-0 bg-[#242521]/85 px-1 py-0.5 text-center text-[9px] font-semibold uppercase tracking-wide text-[#F7F5F0]">
+                  Try-On
+                </span>
+              </div>
+            )}
             <div className="min-w-0">
               <h3 className="font-display text-2xl font-semibold text-[#20211F]">{style.name}</h3>
               <p className="mt-0.5 text-xs font-medium capitalize text-[#5F5E57]">
