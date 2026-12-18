@@ -62,6 +62,9 @@ export const ConsentSchema = z.object({
 export const BarberCardSchema = z.object({
   sessionId: z.string().optional(),
   hairstyleId: z.string().optional(),
+  beardStyleId: z.string().optional(),
+  tryOnJobId: z.string().optional(),
+  tryOnPreviewUrl: z.string().max(260000).optional(),
   title: z.string().trim().min(2).max(120).optional(),
   hairstyleName: z.string().trim().min(2).max(100),
   beardStyleName: z.string().trim().max(100).optional(),
@@ -331,3 +334,35 @@ export function decodeAndValidateBase64Image(
   }
   return { ok: true, buffer, width: dims.width, height: dims.height };
 }
+
+export const TryOnGenerateSchema = z.object({
+  analysisId: z.string().min(1, "analysisId is required"),
+  hairstyleId: z.string().min(1, "hairstyleId is required"),
+  beardId: z.string().trim().max(80).optional(),
+  customNotes: z.string().trim().max(240).optional(),
+  resizedImageBase64: z.string().max(MAX_BASE64_IMAGE_CHARS).optional(),
+  width: z.number().int().min(128).max(1024).optional(),
+  height: z.number().int().min(128).max(1024).optional(),
+});
+
+export const SaveLookbookSchema = z.object({
+  analysisId: z.string().min(1, "analysisId is required"),
+  hairstyleId: z.string().min(1, "hairstyleId is required"),
+  beardId: z.string().trim().max(80).optional(),
+  tryOnJobId: z.string().trim().optional(),
+  provider: z
+    .enum([
+      "mediapipe-mask-recolor",
+      "mediapipe-on-device-composite",
+      "cloudflare-flux2-klein-4b",
+      "replicate-instantid",
+      "fal-flux-dev",
+    ])
+    .default("mediapipe-on-device-composite"),
+  modelUsed: z.string().trim().min(2).max(120).default("mediapipe-hair-segmenter"),
+  prompt: z.string().trim().max(1500).optional(),
+  customNotes: z.string().trim().max(240).optional(),
+  targetColorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  intensity: z.number().min(0.1).max(1).optional(),
+  renderedImageBase64: z.string().max(260000).optional(),
+});

@@ -49,3 +49,72 @@ Strict Rules:
     }
   ]
 }`;
+
+export const TRYON_PROMPT_VERSION = "tryon-identity-v1.0";
+
+export interface TryOnPromptInput {
+  hairstyleName: string;
+  barberSpec: {
+    topStyle: string;
+    topLength: string;
+    sideStyle: string;
+    fadeType: string;
+    backStyle: string;
+    beardDetails?: string;
+  };
+  beardName?: string | null;
+  beardDetails?: string | null;
+  faceShape?: string | null;
+  hairTexture?: string | null;
+  hairDensity?: string | null;
+  currentColor?: string | null;
+  customNotes?: string | null;
+}
+
+/**
+ * Formulates an identity-preserving grooming edit prompt combining the user's analyzed
+ * facial traits with concrete barber/salon cut and beard specifications.
+ */
+export function buildIdentityPreservingTryOnPrompt(input: TryOnPromptInput): string {
+  const hairSpecParts = [
+    input.barberSpec.topStyle,
+    input.barberSpec.topLength,
+    input.barberSpec.sideStyle,
+    input.barberSpec.fadeType,
+  ]
+    .map((p) => p?.trim())
+    .filter(Boolean);
+
+  const beardClause =
+    input.beardName && input.beardName.toLowerCase() !== "clean-shaven"
+      ? `and a ${input.beardName}${
+          input.beardDetails ? ` with ${input.beardDetails}` : ""
+        }`
+      : "with a clean-shaven, neatly groomed jawline";
+
+  const traitParts = [
+    input.faceShape ? `${input.faceShape} facial structure` : null,
+    input.hairTexture && input.hairTexture !== "unknown"
+      ? `${input.hairTexture} natural hair texture`
+      : null,
+    input.hairDensity && input.hairDensity !== "unknown"
+      ? `${input.hairDensity} density`
+      : null,
+    input.currentColor && input.currentColor !== "unknown"
+      ? `${input.currentColor} hair tone`
+      : null,
+  ].filter(Boolean);
+
+  const notesClause = input.customNotes?.trim()
+    ? ` Barber finish notes: ${input.customNotes.trim()}.`
+    : "";
+
+  return (
+    `A crisp, photorealistic portrait of the exact person in the reference photo, wearing a ` +
+    `${input.hairstyleName} (${hairSpecParts.join(", ")}) ${beardClause}. ` +
+    `${traitParts.length > 0 ? `Consistent with their ${traitParts.join(", ")}. ` : ""}` +
+    `Natural daylight, authentic hair texture, seamless blending at the hairline, sideburns, and jawline, ` +
+    `exact facial features, skin tone, lighting, and camera angle preserved. ` +
+    `High professional studio portrait quality, no artifacts, natural depth of field.${notesClause}`
+  );
+}

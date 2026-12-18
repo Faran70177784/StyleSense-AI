@@ -3,7 +3,18 @@ import {
   RECOMMENDATION_EXPLANATION_PROMPT,
   EXPLANATION_PROMPT_VERSION,
   EXPLANATION_MAX_TOKENS,
+  buildIdentityPreservingTryOnPrompt,
+  type TryOnPromptInput,
 } from "@/lib/prompts";
+import {
+  getActiveTryOnProvider,
+  getTryOnCapabilities,
+  type TryOnEditInput,
+  type TryOnProvider,
+  type TryOnProviderResult,
+} from "@/lib/tryon-provider";
+
+export { buildIdentityPreservingTryOnPrompt, getTryOnCapabilities, type TryOnPromptInput };
 
 export type AIErrorCode =
   | "AI_NOT_CONFIGURED"
@@ -216,4 +227,16 @@ export async function generateGroundedStyleExplanations(input: {
       return null;
     }
   }
+}
+
+/**
+ * Generates an identity-preserving virtual try-on portrait through the configured
+ * external provider (`CloudflareFlux2Klein4BProvider` free tier or optional `TRYON_API_KEY` adapter).
+ */
+export async function generateIdentityTryOnPreview(
+  input: TryOnEditInput,
+  providerOverride?: TryOnProvider
+): Promise<TryOnProviderResult> {
+  const provider = providerOverride ?? getActiveTryOnProvider();
+  return provider.generateEdit(input);
 }

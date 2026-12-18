@@ -5,6 +5,8 @@ export interface IBarberCard extends Document {
   sessionId?: Types.ObjectId;
   hairstyleId?: Types.ObjectId;
   beardStyleId?: Types.ObjectId;
+  tryOnJobId?: Types.ObjectId;
+  tryOnPreviewUrl?: string;
   title: string;
   hairstyleName: string;
   beardStyleName?: string;
@@ -30,6 +32,8 @@ const BarberCardSchema = new Schema<IBarberCard>(
     sessionId: { type: Schema.Types.ObjectId, ref: "AnalysisSession" },
     hairstyleId: { type: Schema.Types.ObjectId, ref: "Style" },
     beardStyleId: { type: Schema.Types.ObjectId, ref: "Style" },
+    tryOnJobId: { type: Schema.Types.ObjectId, ref: "TryOnJob" },
+    tryOnPreviewUrl: { type: String, maxlength: 260000 },
     title: { type: String, required: true, trim: true, maxlength: 120 },
     hairstyleName: { type: String, required: true, trim: true },
     beardStyleName: { type: String, trim: true },

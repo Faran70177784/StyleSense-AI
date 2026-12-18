@@ -4,7 +4,11 @@ import { RateLimit } from "@/models/RateLimit";
 import { User } from "@/models/User";
 
 export const DAILY_ANALYSIS_LIMIT = 10;
-export const DAILY_TRYON_LIMIT = 5;
+export const DAILY_TRYON_LIMIT = Math.max(
+  1,
+  Number(process.env.DAILY_EXPERIMENTAL_TRYON_LIMIT) || 5
+);
+export const DAILY_EXPERIMENTAL_TRYON_LIMIT = DAILY_TRYON_LIMIT;
 /**
  * Separate daily quota for saving browser-rendered hair-colour previews to Cloudinary.
  * Protects free-tier Cloudinary storage/upload credits without consuming the experimental
@@ -14,6 +18,32 @@ export const DAILY_COLOR_PREVIEW_SAVE_LIMIT = Math.max(
   1,
   Number(process.env.DAILY_COLOR_PREVIEW_SAVE_LIMIT) || 15
 );
+
+/**
+ * Non-mutating lookup of a user's current daily quota usage for UI capability badges.
+ */
+export async function getDailyQuotaUsage(
+  userId: string,
+  quotaType: "analysis" | "tryon" | "color_preview",
+  limit: number
+): Promise<{ used: number; limit: number; remaining: number }> {
+  if (!isDatabaseConfigured()) {
+    return { used: 0, limit, remaining: limit };
+  }
+  try {
+    await connectDB();
+    const key = `quota:${quotaType}:${userId}:${todayDateKey()}`;
+    const doc = await RateLimit.findOne({ key }).select("count").lean();
+    const used = Math.min(limit, Math.max(0, doc?.count ?? 0));
+    return {
+      used,
+      limit,
+      remaining: Math.max(0, limit - used),
+    };
+  } catch {
+    return { used: 0, limit, remaining: limit };
+  }
+}
 
 export interface RateLimitResult {
   allowed: boolean;

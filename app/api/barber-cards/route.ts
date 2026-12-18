@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { BarberCardSchema } from "@/lib/validators";
 import { BarberCard } from "@/models/BarberCard";
+import { TryOnJob } from "@/models/TryOnJob";
 
 export async function GET() {
   try {
@@ -42,6 +43,20 @@ export async function POST(req: Request) {
     }
 
     await connectDB();
+
+    let verifiedTryOnJobId: mongoose.Types.ObjectId | undefined;
+    if (parsed.data.tryOnJobId && mongoose.Types.ObjectId.isValid(parsed.data.tryOnJobId)) {
+      const ownedJob = await TryOnJob.findOne({
+        _id: parsed.data.tryOnJobId,
+        userId: authUser.id,
+      })
+        .select("_id")
+        .lean();
+      if (ownedJob) {
+        verifiedTryOnJobId = ownedJob._id;
+      }
+    }
+
     const card = await BarberCard.create({
       userId: authUser.id,
       sessionId:
@@ -52,6 +67,12 @@ export async function POST(req: Request) {
         parsed.data.hairstyleId && mongoose.Types.ObjectId.isValid(parsed.data.hairstyleId)
           ? parsed.data.hairstyleId
           : undefined,
+      beardStyleId:
+        parsed.data.beardStyleId && mongoose.Types.ObjectId.isValid(parsed.data.beardStyleId)
+          ? parsed.data.beardStyleId
+          : undefined,
+      tryOnJobId: verifiedTryOnJobId,
+      tryOnPreviewUrl: parsed.data.tryOnPreviewUrl,
       title: parsed.data.title || parsed.data.hairstyleName,
       hairstyleName: parsed.data.hairstyleName,
       beardStyleName: parsed.data.beardStyleName,
