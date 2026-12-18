@@ -77,6 +77,10 @@ async function run() {
     { method: "POST", path: "/api/recommendations" },
     { method: "POST", path: "/api/recommendations/beards" },
     { method: "POST", path: "/api/tryon" },
+    { method: "POST", path: "/api/tryon/generate" },
+    { method: "GET", path: "/api/tryon/lookbook" },
+    { method: "POST", path: "/api/tryon/lookbook" },
+    { method: "GET", path: "/api/tryon/capabilities" },
     { method: "POST", path: "/api/internal/process-deletions" },
   ];
   for (const api of protectedApis) {

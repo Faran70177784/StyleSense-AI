@@ -12,6 +12,7 @@
     "test:mongodb": "node --env-file=.env.local --import=tsx scripts/test-mongodb-connection.ts",
     "worker:deletions": "node --env-file=.env.local --import=tsx scripts/process-pending-deletions.ts",
     "test:ai-vision": "tsx scripts/test-ai-modules-1-4.ts",
+    "test:tryon": "tsx scripts/test-tryon-generate.ts",
     "test:qa": "tsx scripts/run-qa-evaluation.ts",
     "test:security": "tsx scripts/test-security-correctness.ts",
     "test:integration": "node --env-file=.env.local --import=tsx scripts/test-auth-db-integration.ts",
