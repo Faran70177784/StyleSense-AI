@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthSessionProvider } from "@/components/providers/SessionProvider";
+import { NetworkStatusBanner } from "@/components/ui/NetworkStatusBanner";
 import "./globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -68,7 +69,10 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${cormorant.variable} ${plusJakarta.variable}`}>
       <body className="min-h-screen bg-[#F7F5F0] text-[#20211F] antialiased">
-        <AuthSessionProvider>{children}</AuthSessionProvider>
+        <AuthSessionProvider>
+          <NetworkStatusBanner />
+          {children}
+        </AuthSessionProvider>
       </body>
     </html>
   );

@@ -297,6 +297,9 @@ export default function SavedStylesPage() {
                     type="button"
                       onClick={() =>
                         setActiveCard({
+                          id: card._id,
+                          shareToken: card.shareToken,
+                          isPublicShared: card.isPublicShared,
                           name: card.title || card.hairstyleName,
                           category: "men_hair",
                           referenceImageUrl:

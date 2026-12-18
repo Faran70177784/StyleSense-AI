@@ -6,11 +6,13 @@ import {
   AlertCircle,
   ArrowRight,
   Bookmark,
+  CalendarCheck2,
   Camera,
   ClipboardList,
   Edit2,
   Eye,
   History,
+  MessageSquareText,
   Scissors,
   ShieldCheck,
   Sparkles,
@@ -21,6 +23,7 @@ import {
   LookbookComparisonModal,
   type LookbookPreviewItem,
 } from "@/components/tryon/LookbookComparisonModal";
+import type { RoutineView } from "@/lib/routine-service";
 import { BarberCardModal, type BarberCardStyle } from "@/components/ui/BarberCardModal";
 import { EditBarberCardModal, type EditableBarberCard } from "@/components/ui/EditBarberCardModal";
 import { formatDate } from "@/lib/utils";
@@ -61,6 +64,7 @@ interface DashboardData {
   sessions: HistorySession[];
   barberCards: EditableBarberCard[];
   lookbook: LookbookPreviewItem[];
+  routine: RoutineView | null;
 }
 
 export default function DashboardPage() {
@@ -75,24 +79,26 @@ export default function DashboardPage() {
     let active = true;
     async function load() {
       try {
-        const [profileRes, historyRes, cardsRes, statsRes, lookbookRes] = await Promise.all([
+        const [profileRes, historyRes, cardsRes, statsRes, lookbookRes, routineRes] = await Promise.all([
           fetch("/api/profile"),
           fetch("/api/history?page=1&limit=5"),
           fetch("/api/barber-cards"),
           fetch("/api/stats"),
           fetch("/api/tryon/lookbook"),
+          fetch("/api/routine"),
         ]);
 
         if (!profileRes.ok || !historyRes.ok) {
           throw new Error("Could not load dashboard data.");
         }
 
-        const [profileJson, historyJson, cardsJson, statsJson, lookbookJson] = await Promise.all([
+        const [profileJson, historyJson, cardsJson, statsJson, lookbookJson, routineJson] = await Promise.all([
           profileRes.json(),
           historyRes.json(),
           cardsRes.ok ? cardsRes.json() : Promise.resolve({ cards: [] }),
           statsRes.ok ? statsRes.json() : Promise.resolve(null),
           lookbookRes.ok ? lookbookRes.json() : Promise.resolve({ items: [] }),
+          routineRes.ok ? routineRes.json() : Promise.resolve({ routine: null }),
         ]);
 
         if (active) {
@@ -103,6 +109,7 @@ export default function DashboardPage() {
             sessions: historyJson.sessions,
             barberCards: Array.isArray(cardsJson.cards) ? cardsJson.cards.slice(0, 4) : [],
             lookbook: Array.isArray(lookbookJson.items) ? lookbookJson.items.slice(0, 4) : [],
+            routine: routineJson.routine ?? null,
           });
         }
       } catch (err) {
@@ -253,6 +260,68 @@ export default function DashboardPage() {
 
       {/* Interactive SVG Analytics Charts */}
       <AnalyticsCharts stats={data.analytics} />
+
+      {/* Daily Grooming Routine & Next Trim Countdown Widget */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#E7E3DA] bg-white p-5 shadow-xs">
+          <div className="space-y-1">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#565C4B]">
+              <Scissors className="h-3.5 w-3.5" aria-hidden="true" />
+              Next Trim Countdown
+            </p>
+            <p className="font-display text-2xl font-semibold text-[#20211F]">
+              {data.routine?.trim?.nextTrimDate
+                ? data.routine.trim.daysUntilNextTrim !== null &&
+                  data.routine.trim.daysUntilNextTrim >= 0
+                  ? `${data.routine.trim.daysUntilNextTrim} day${
+                      data.routine.trim.daysUntilNextTrim === 1 ? "" : "s"
+                    } until trim`
+                  : `${Math.abs(data.routine.trim.daysUntilNextTrim ?? 0)} day(s) overdue`
+                : "Set your trim cadence"}
+            </p>
+            <p className="text-xs text-[#5F5E57]">
+              {data.routine?.trim?.nextTrimDate
+                ? `Target date: ${formatDate(data.routine.trim.nextTrimDate)} · Every ${
+                    data.routine.trim.trimIntervalWeeks
+                  } wks`
+                : "Log your last haircut to get automatic trim reminders."}
+            </p>
+          </div>
+          <Link
+            href="/routine"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#242521] px-4 py-2 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
+          >
+            <CalendarCheck2 className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
+            Manage Routine
+          </Link>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#E7E3DA] bg-white p-5 shadow-xs">
+          <div className="space-y-1">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#565C4B]">
+              <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
+              Grounded AI Stylist
+            </p>
+            <p className="font-display text-2xl font-semibold text-[#20211F]">
+              Personal Consultation
+            </p>
+            <p className="text-xs text-[#5F5E57]">
+              Morning steps done today:{" "}
+              <strong className="text-[#20211F]">
+                {(data.routine?.steps ?? []).filter((s) => s.completedToday).length}/
+                {(data.routine?.steps ?? []).length}
+              </strong>{" "}
+              · Ask for barber scripts or humidity prep.
+            </p>
+          </div>
+          <Link
+            href="/assistant"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#B69A70] bg-[#B69A70]/15 px-4 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#B69A70]/25"
+          >
+            Open Stylist
+          </Link>
+        </div>
+      </div>
 
       {/* Quick Actions */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -442,6 +511,9 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() =>
                           setViewingCard({
+                            id: card._id,
+                            shareToken: card.shareToken,
+                            isPublicShared: card.isPublicShared,
                             name: card.title || card.hairstyleName,
                             category: "men_hair",
                             referenceImageUrl:

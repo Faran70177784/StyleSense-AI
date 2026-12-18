@@ -2,10 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookmarkPlus, Check, Copy, Printer, Scissors, X } from "lucide-react";
+import { BookmarkPlus, Check, Copy, Link2, Printer, RefreshCw, Scissors, ShieldOff, X } from "lucide-react";
+import { QrCodeSvg } from "@/components/ui/QrCodeSvg";
 import type { IBarberSpec } from "@/models/Style";
 
 export interface BarberCardStyle {
+  id?: string | null;
+  shareToken?: string | null;
+  isPublicShared?: boolean;
   name: string;
   category: string;
   referenceImageUrl: string;
@@ -31,6 +35,11 @@ export function BarberCardModal({
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [cardId, setCardId] = useState<string | null>(null);
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [isPublicShared, setIsPublicShared] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -40,6 +49,10 @@ export function BarberCardModal({
     if (!style) return;
     setSavedNotice(null);
     setCopied(false);
+    setCopiedLink(false);
+    setCardId(style.id ?? null);
+    setShareToken(style.shareToken ?? null);
+    setIsPublicShared(Boolean(style.isPublicShared && style.shareToken));
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -110,6 +123,8 @@ export function BarberCardModal({
         }),
       });
       if (res.ok) {
+        const savedJson = await res.json().catch(() => ({}));
+        if (savedJson.id) setCardId(savedJson.id);
         setSavedNotice("Saved to your Barber Reference Cards.");
       } else if (res.status === 401) {
         setSavedNotice("Sign in to save Barber Reference Cards.");
@@ -123,6 +138,38 @@ export function BarberCardModal({
       setSaving(false);
     }
   }
+
+  async function handleShareAction(action: "enable" | "regenerate" | "revoke") {
+    if (!cardId) return;
+    setSharing(true);
+    setSavedNotice(null);
+    try {
+      const res = await fetch(`/api/barber-cards/${encodeURIComponent(cardId)}/share`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Unable to update share link.");
+      setShareToken(json.shareToken ?? null);
+      setIsPublicShared(Boolean(json.isPublicShared && json.shareToken));
+      setSavedNotice(
+        action === "revoke"
+          ? "Public share link revoked."
+          : action === "regenerate"
+          ? "Generated a fresh share token and invalidated the previous link."
+          : "Shareable salon link is now active."
+      );
+    } catch (err) {
+      setSavedNotice(err instanceof Error ? err.message : "Share update failed.");
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://stylesense-ai-redesign.vercel.app";
+  const shareUrl = isPublicShared && shareToken ? `${origin}/card/${shareToken}` : null;
 
   const modalContent = (
     <div
@@ -230,6 +277,77 @@ export function BarberCardModal({
               {style.barberSpec.stylingInstructions}
             </p>
           </div>
+
+          {/* Shareable Link & QR Code (Read-only consultation link, zero PII) */}
+          {cardId && (
+            <div className="rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5F5E57]">
+                    Shareable Salon / Barber Link &amp; QR Code
+                  </p>
+                  {shareUrl ? (
+                    <div className="mt-1.5 space-y-2">
+                      <p className="truncate font-mono text-[11px] text-[#20211F]">{shareUrl}</p>
+                      <div className="print-hide flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(shareUrl).catch(() => {});
+                            setCopiedLink(true);
+                            setTimeout(() => setCopiedLink(false), 2000);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#20211F] hover:border-[#B69A70]"
+                        >
+                          <Link2 className="h-3 w-3 text-[#565C4B]" aria-hidden="true" />
+                          {copiedLink ? "Copied Link!" : "Copy Link"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={sharing}
+                          onClick={() => handleShareAction("regenerate")}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#20211F] hover:border-[#B69A70]"
+                        >
+                          <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                          Regenerate
+                        </button>
+                        <button
+                          type="button"
+                          disabled={sharing}
+                          onClick={() => handleShareAction("revoke")}
+                          className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          <ShieldOff className="h-3 w-3" aria-hidden="true" />
+                          Revoke
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="print-hide mt-1.5 flex items-center justify-between gap-2">
+                      <p className="text-[11px] text-[#5F5E57]">
+                        Create a read-only link &amp; scannable QR code (zero personal photos or email).
+                      </p>
+                      <button
+                        type="button"
+                        disabled={sharing}
+                        onClick={() => handleShareAction("enable")}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#242521] px-3 py-1.5 text-[11px] font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
+                      >
+                        <Link2 className="h-3 w-3 text-[#B69A70]" aria-hidden="true" />
+                        {sharing ? "Enabling..." : "Enable Share Link"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {shareUrl && (
+                  <div className="shrink-0">
+                    <QrCodeSvg value={shareUrl} size={88} />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {savedNotice && (
             <p

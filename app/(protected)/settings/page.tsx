@@ -18,6 +18,7 @@ export default function SettingsPage() {
   const [email, setEmail] = useState("");
   const [photoConsentAccepted, setPhotoConsentAccepted] = useState(false);
   const [groomingCategory, setGroomingCategory] = useState("men_hair_beard");
+  const [genderFocus, setGenderFocus] = useState<"mens" | "womens" | "all">("mens");
   const [maintenanceLevel, setMaintenanceLevel] = useState("medium");
   const [styleVibe, setStyleVibe] = useState("modern");
   const [beardPreference, setBeardPreference] = useState("open");
@@ -33,6 +34,10 @@ export default function SettingsPage() {
         setEmail(p.email);
         setPhotoConsentAccepted(Boolean(p.photoConsentAccepted));
         setGroomingCategory(p.preferences.groomingCategory);
+        setGenderFocus(
+          p.preferences.genderFocus ||
+            (p.preferences.groomingCategory === "women_hair" ? "womens" : "mens")
+        );
         setMaintenanceLevel(p.preferences.maintenanceLevel);
         setStyleVibe(p.preferences.styleVibe);
         setBeardPreference(p.preferences.beardPreference);
@@ -58,6 +63,7 @@ export default function SettingsPage() {
           name,
           preferences: {
             groomingCategory,
+            genderFocus,
             maintenanceLevel,
             styleVibe,
             beardPreference,
@@ -120,7 +126,7 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-[#77766F]">
+      <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-[#5F5E57]">
         <Loader2 className="h-5 w-5 animate-spin text-[#737A66]" aria-hidden="true" />
         Loading profile settings...
       </div>
@@ -130,13 +136,13 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#77766F]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5F5E57]">
           Account &amp; Governance
         </p>
         <h1 className="font-display mt-1 text-3xl font-semibold text-[#20211F]">
           Profile &amp; Styling Preferences
         </h1>
-        <p className="mt-1 text-sm text-[#77766F]">
+        <p className="mt-1 text-sm text-[#5F5E57]">
           Personalize your default grooming category, maintenance effort, and privacy controls.
         </p>
       </div>
@@ -170,7 +176,7 @@ export default function SettingsPage() {
               type="email"
               disabled
               value={email}
-              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#F7F5F0] px-3.5 py-2.5 text-sm text-[#77766F]"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#F7F5F0] px-3.5 py-2.5 text-sm text-[#5F5E57]"
             />
           </div>
         </div>
@@ -178,16 +184,21 @@ export default function SettingsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="category" className="block text-xs font-semibold text-[#20211F]">
-              Grooming Category
+              Catalogue Focus (Unisex Support)
             </label>
             <select
               id="category"
-              value={groomingCategory}
-              onChange={(e) => setGroomingCategory(e.target.value)}
+              value={genderFocus}
+              onChange={(e) => {
+                const next = e.target.value as "mens" | "womens" | "all";
+                setGenderFocus(next);
+                setGroomingCategory(next === "womens" ? "women_hair" : "men_hair_beard");
+              }}
               className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             >
-              <option value="men_hair_beard">Men&apos;s Hair &amp; Beard</option>
-              <option value="women_hair">Women&apos;s Hairstyles</option>
+              <option value="mens">Men&apos;s Hair &amp; Beard</option>
+              <option value="womens">Women&apos;s Hairstyles</option>
+              <option value="all">All / Unisex Cuts</option>
             </select>
           </div>
 
@@ -247,7 +258,7 @@ export default function SettingsPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 rounded-2xl border border-[#E7E3DA] bg-[#F7F5F0]/70 px-4 py-3 text-xs text-[#77766F]">
+        <div className="flex items-center gap-2 rounded-2xl border border-[#E7E3DA] bg-[#F7F5F0]/70 px-4 py-3 text-xs text-[#5F5E57]">
           <ShieldCheck className="h-4 w-4 shrink-0 text-[#737A66]" aria-hidden="true" />
           <span>
             Photo Processing Consent:{" "}
@@ -290,7 +301,7 @@ export default function SettingsPage() {
         <h2 className="font-display text-xl font-semibold text-[#20211F]">
           Privacy &amp; Consent Withdrawal
         </h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#77766F]">
+        <p className="mt-1.5 text-xs leading-relaxed text-[#5F5E57]">
           Withdrawing consent immediately stops future photo processing and external generative
           preview requests on existing sessions. By default, withdrawing consent does{" "}
           <strong className="text-[#20211F]">not</strong> erase previously stored photos unless you
@@ -328,7 +339,7 @@ export default function SettingsPage() {
             Danger Zone — Permanent Account Deletion
           </h2>
         </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#77766F]">
+        <p className="mt-1.5 text-xs leading-relaxed text-[#5F5E57]">
           Deleting your account permanently removes your profile, preferences, analysis history,
           saved styles, Barber Cards, feedback, and uploaded photographs from MongoDB and Cloudinary.
           This action cannot be undone.

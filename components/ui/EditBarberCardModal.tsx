@@ -22,6 +22,8 @@ export interface EditableBarberCard {
   referenceImageUrl?: string;
   tryOnJobId?: string;
   tryOnPreviewUrl?: string;
+  shareToken?: string;
+  isPublicShared?: boolean;
   createdAt: string;
 }
 

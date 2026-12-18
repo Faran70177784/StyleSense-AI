@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, RotateCcw } from "lucide-react";
 
-export default function GlobalError({
+export default function AppError({
   error,
   reset,
 }: {
@@ -12,31 +12,35 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Application error boundary caught:", error);
+    console.error("Application boundary error:", error?.digest || error?.message);
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <AlertTriangle className="mx-auto h-10 w-10 text-amber-600" />
-        <h1 className="mt-3 text-lg font-bold text-slate-900">Something went wrong</h1>
-        <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-          An unexpected error occurred while loading this page. Your data is safe—please try again
-          or return to the home page.
+    <div className="flex min-h-[60vh] items-center justify-center bg-[#F7F5F0] px-4 py-16 text-[#20211F]">
+      <div className="max-w-md rounded-3xl border border-[#E7E3DA] bg-white p-8 text-center shadow-sm">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#B69A70]/15 text-[#8C6A2E]">
+          <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <h1 className="font-display mt-4 text-2xl font-semibold text-[#20211F]">
+          Something unexpected occurred
+        </h1>
+        <p className="mt-2 text-xs leading-relaxed text-[#5F5E57]">
+          We couldn&apos;t complete that view right now. Your saved records and sessions remain safe.
         </p>
-        <div className="mt-5 flex items-center justify-center gap-2">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button
             type="button"
-            onClick={() => reset()}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            onClick={reset}
+            className="inline-flex items-center gap-2 rounded-full bg-[#242521] px-5 py-2.5 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
           >
+            <RotateCcw className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
             Try Again
           </button>
           <Link
-            href="/"
-            className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            href="/dashboard"
+            className="inline-flex items-center rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-5 py-2.5 text-xs font-semibold text-[#20211F] hover:border-[#B69A70]"
           >
-            Go Home
+            Back to Dashboard
           </Link>
         </div>
       </div>

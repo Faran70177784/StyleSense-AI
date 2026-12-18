@@ -9,6 +9,7 @@ export default function OnboardingPage() {
   const [groomingCategory, setGroomingCategory] = useState<"men_hair_beard" | "women_hair">(
     "men_hair_beard"
   );
+  const [genderFocus, setGenderFocus] = useState<"mens" | "womens" | "all">("mens");
   const [preferredLength, setPreferredLength] = useState<"short" | "medium" | "long" | "open">(
     "open"
   );
@@ -39,6 +40,7 @@ export default function OnboardingPage() {
         body: JSON.stringify({
           preferences: {
             groomingCategory,
+            genderFocus,
             preferredLength,
             hairTexture,
             hairDensity,
@@ -73,7 +75,7 @@ export default function OnboardingPage() {
           <h1 className="font-display mt-2 text-3xl font-semibold text-[#20211F]">
             Tell us your styling preferences
           </h1>
-          <p className="mt-1 text-sm text-[#77766F]">
+          <p className="mt-1 text-sm text-[#5F5E57]">
             We only collect what helps rank hairstyle and beard matches. Every optional field can
             be skipped or updated later in Settings.
           </p>
@@ -100,22 +102,24 @@ export default function OnboardingPage() {
           <span className="block text-xs font-semibold text-[#20211F]">
             Preferred Style Catalogue
           </span>
-          <div className="mt-2 grid grid-cols-2 gap-2.5">
+          <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {[
-              { id: "men_hair_beard", label: "Men's Hair & Beard Styles" },
-              { id: "women_hair", label: "Women's Hairstyles" },
+              { id: "mens" as const, cat: "men_hair_beard" as const, label: "Men's Hair & Beard" },
+              { id: "womens" as const, cat: "women_hair" as const, label: "Women's Hairstyles" },
+              { id: "all" as const, cat: "men_hair_beard" as const, label: "All / Unisex Cuts" },
             ].map((opt) => (
               <button
                 key={opt.id}
                 type="button"
-                aria-pressed={groomingCategory === opt.id}
-                onClick={() =>
-                  setGroomingCategory(opt.id as "men_hair_beard" | "women_hair")
-                }
+                aria-pressed={genderFocus === opt.id}
+                onClick={() => {
+                  setGenderFocus(opt.id);
+                  setGroomingCategory(opt.cat);
+                }}
                 className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
-                  groomingCategory === opt.id
+                  genderFocus === opt.id
                     ? "border-[#242521] bg-[#242521] text-[#F7F5F0]"
-                    : "border-[#E7E3DA] bg-[#FCFBF8] text-[#77766F] hover:border-[#B69A70] hover:text-[#20211F]"
+                    : "border-[#E7E3DA] bg-[#FCFBF8] text-[#5F5E57] hover:border-[#B69A70] hover:text-[#20211F]"
                 }`}
               >
                 {opt.label}
