@@ -1,0 +1,85 @@
+# StyleSense AI — Testing, QA & Lighthouse Verification Report
+
+**Production Target:** `https://stylesense-ai-redesign.vercel.app/`  
+**Verification Scope:** Automated Unit/Security/Smoke Suites + Live Vercel Preview (`dpl_2tfaLEPvsHWsbn84kGNgkGQV1wcF`) & Production (`dpl_8t2SbmxQYmvnGTJSDZQu72YgqQDt`) Chrome Testing
+
+---
+
+## 1. Formal Test-Case Table
+
+| ID | Test Case | Steps | Expected | Actual | Status |
+|---|---|---|---|---|---|
+| **TC-01** | User registration (valid input) | Open `/register`, fill valid name, unique email, 8+ char password, category, submit | Account created (`201`), redirected to `/onboarding` | Redirected to `/onboarding`, user & preferences stored | **PASS** |
+| **TC-02** | Register duplicate email | Submit `/api/auth/register` with an already-registered email | Clear `409 Conflict` (`"An account with this email already exists."`) | Returned `409` with clear message, no stack trace | **PASS** |
+| **TC-03** | Weak registration payload | Submit `POST /api/auth/register` with `< 8` char password or invalid email | `400 VALIDATION_ERROR` with field issue | Rejected cleanly (`400`) in UI checklist & `test:smoke` | **PASS** |
+| **TC-04** | Login, session persistence & logout | Log in on `/login`, reload `/dashboard`, click Log Out | Session persists on reload; logout clears session (`null`) & redirects `/` | Verified on Production; `/api/auth/session` returned `null` after logout | **PASS** |
+| **TC-05** | Unauthenticated route & API isolation | Visit `/dashboard`, `/analyze`, `/saved`, `/history`, `/settings`, `/admin` or call `/api/*` without auth | Pages redirect `307 -> /login`; APIs return `401` | All 7 protected routes redirected (`307`), all protected APIs returned `401` (`test:smoke`) | **PASS** |
+| **TC-06** | Cross-user data access isolation | User B calls `GET` / `DELETE /api/analysis/[id]` owned by User A | `404 NOT_FOUND` (zero cross-user leakage) | Returned `404 NOT_FOUND` on Preview cross-user test | **PASS** |
+| **TC-07** | Upload non-image / disguised file | Test renamed PDF buffer (`hasValidImageMagicBytes`) & unsupported MIME | Rejected cleanly (`400`), zero AI calls made | Verified in `npm run test:ai-vision` (`PASS`) | **PASS** |
+| **TC-08** | Non-face synthetic PNG upload | Attach 300×300 geometric PNG on `/analyze` and run pipeline | Browser MediaPipe detects `0` faces & rejects before upload | Rejected cleanly with `"No usable face detected..."` | **PASS** |
+| **TC-09** | Consent default & withdrawal gate | Inspect 4 checkboxes on `/analyze`; later call `DELETE /api/consent` then `POST /api/recommendations` | All 4 checkboxes start `false`; post-withdrawal recommendation returns `403` | All `[false,false,false,false]`; withdrawal blocked recommendations with `403 CONSENT_REQUIRED` | **PASS** |
+| **TC-10** | Low-confidence (`< 60%`) retake gate | Open `/analyze/[id]` with quality `< 0.60` (`0.34`) | Displays low-confidence alert & **"Retake or Upload a Clearer Photo"** link | Alert + working retake button verified on Preview (`5c38b66`) | **PASS** |
+| **TC-11** | Uncertain hair/beard `unknown` honesty | View unconfirmed `/analyze/[id]` before manual input | Traits default to `Unknown` / `Not specified` (not guessed from mask coverage) | Confirmed `Unknown / Not specified` defaults on Preview | **PASS** |
+| **TC-12** | Recommendations & 5-factor breakdown | Confirm face shape & navigate to `/analyze/[id]/recommendations` | 4 ranked styles with 5-factor points (`/30 /25 /20 /15 /10`), beards & Compare modal | Verified `79%`–`93%` matches, Compare modal, and optional beard pairings | **PASS** |
+| **TC-13** | Persisted `"Was this accurate?"` feedback | Submit `Yes, Accurate` + comment, hard-reload `/analyze/[id]/recommendations` | `POST /api/analysis/[id]/feedback` (`201`); reload restores persisted banner | Hard reload (`ignoreCache: true`) restored `"Feedback saved: Accurate / Helpful"` | **PASS** |
+| **TC-14** | Save Barber Card (initial bug caught) | Click `Save Card` inside `BarberCardModal` (`cc7f4f8`) | `POST /api/barber-cards` returns `201` | Returned **500** (`title: Path title is required`) | **FAIL -> FIXED** (`39b7083`) |
+| **TC-15** | Barber Card full CRUD (`Create/Read/Edit/Delete`) | Save card (`201`), open `/saved`, edit Title & Notes (`PATCH /api/barber-cards/[id]`), reload, check Dashboard | Updated title & notes persist on `/saved` and `/dashboard`; delete removes card | `"Custom Studio Crop"` & `"Natural hairline, low taper"` persisted across reload | **PASS** |
+| **TC-16** | Barber Card print isolation (`@media print`) | Inspect `@media print` with `BarberCardModal` open (`39b7083`) | Single-page card without `<main>` bleed behind modal | Initial modal printed `2,197px` with recommendations behind card | **FAIL -> FIXED** (`021a6a2`, `565.5px` 1-page) |
+| **TC-17** | Real-portrait Hair Colour Try-On | Upload consented portrait locally, preview `Warm Chestnut`, `Copper Auburn`, `Honey Blonde` | Clean hair contour tint, minimal skin spill, working Before/After slider | Chestnut looked natural; initial Blonde muted & slight bang spill + uncached WASM | **IMPROVED** (`021a6a2` mask cache + feathering + lift) |
+| **TC-18** | Searchable, filterable & paginated `/history` | Filter `/history` by `Shape = Oval` and `Status = Recommended` | `GET /api/history?page=1&limit=10&faceShape=oval&status=recommended` filters accurately | Returned matching paginated session (`total: 1, totalPages: 1`) | **PASS** |
+| **TC-19** | Dashboard analytics SVG charts | Open `/dashboard` after analysis & feedback submission | Displays 7-Day Session Trend, Confirmed Face Shapes, Feedback Accuracy Rate | Displayed `1 total`, `Oval 1`, `100%` (`1/1 marked helpful`) with 0 CLS | **PASS** |
+| **TC-20** | Public catalogue resilient fallback | Stop/reject DB auth locally while browsing `/catalogue/hairstyles` (`cc7f4f8`) | Catalogue degrades gracefully without `500` error | Fixed in `app/api/catalogue/route.ts`; serves 16 hairstyles + 11 beards cleanly | **FAIL -> FIXED** |
+| **TC-21** | Experimental generative try-on block | Attempt `POST /api/tryon` without external consent (`ENABLE_EXPERIMENTAL_FLUX2_TRYON=false`) | Blocked with `403 EXTERNAL_CONSENT_REQUIRED` / disabled | Verified `403` and disabled button in `/tryon/[analysisId]` | **PASS** |
+| **TC-22** | Cascading account deletion | Click **Delete My Account -> Yes, Permanently Delete Account** in `/settings` | Removes all MongoDB user records & clears session (`200`) | Redirected `/`; `/api/auth/session` = `null` | **PASS** |
+| **TC-23** | Cron endpoint bearer authentication | Call `GET/POST /api/internal/process-deletions` without token or wrong bearer token | Rejected (`401`) | `test:smoke` & `test:security` verified `401` | **PASS** |
+| **TC-24** | Auth rate limiting & PWA manifest | Check `/manifest.webmanifest` (`200`) + `/api/auth/register` & credential IP rate limiting | Valid `manifest.webmanifest`; rate limits enforce `429` above threshold | `GET /manifest.webmanifest` -> `200`; persistent `RateLimit` tested | **PASS** |
+
+---
+
+## 2. Automated Verification Suite Results
+
+| Script | Scope | Result |
+|---|---|---|
+| `npm run lint` | Next.js ESLint rules across TypeScript/TSX | **PASS** (`0` warnings, `0` errors) |
+| `npm run typecheck` | Strict `tsc --noEmit` across entire app | **PASS** (`0` errors) |
+| `npm run test:ai-vision` | Magic bytes, PNG dimensions, quality gate, face-shape classifier, Zod AI schema | **PASS** (`7/7` passed) |
+| `npm run test:qa` | 30-case synthetic face fixture, 7 recommender/Zod checks, static security scan | **PASS** (`22/30` Top-1, `27/30` Top-2, `7/7` recommender/Zod) |
+| `npm run test:security` | Consent defaults, `PendingDeletion` retry worker, 15/day quota race check, cron auth, health readiness | **PASS** (`11/11` suites passed) |
+| `npm run test:mongodb` | Atlas `readWrite@stylesense` SCRAM auth, ping, 16-collection read, isolated R/W/D test | **PASS** |
+| `npm run test:smoke` (`https://stylesense-ai-redesign.vercel.app`) | 40+ unauthenticated public `200`, protected `307`, forged cookie `307`, API `401`, health `200` checks | **PASS** |
+| `npm audit` | Non-breaking `npm audit fix` applied (`next 15.5.31`, `mongoose 8.24.15`). 5 semver-major transitive advisories remain (`mongodb`/`mongoose 9`, `postcss`/`next 16`, `zod 4`) — not auto-forced to avoid breaking Next 15/Auth.js v5; mitigated by strict `+srv`/`*.mongodb.net` checks, bounded Zod schemas, and static Tailwind CSS compilation. | **DOCUMENTED** |
+
+---
+
+## 3. Responsive Multi-Viewport & Lighthouse Audit
+
+### 3.1 Responsive Browser Matrix (`360×800`, `390×844`, `768×1024`, `1440×900`)
+- Verified across all 9 public routes and core authenticated routes (`/dashboard`, `/analyze`, `/analyze/[id]/recommendations`, `/saved`, `/history`, `/settings`, `/tryon/[analysisId]`):
+  - **Horizontal overflow:** `0` (`scrollWidth <= innerWidth` across all tested routes/viewports)
+  - **Broken images:** `0` (`16/16` hairstyles + `11/11` beards loaded cleanly)
+  - **Console / 5xx runtime errors:** `0` on latest Vercel Preview (`dpl_2tfaLEPvsHWsbn84kGNgkGQV1wcF`) and Production (`dpl_8t2SbmxQYmvnGTJSDZQu72YgqQDt`)
+
+### 3.2 Lighthouse Metrics (Executed on Live Preview Deployment `5c38b66`)
+
+| Route | Viewport | Accessibility | Best Practices | Agentic Browsing | Observed Trace Metrics |
+|---|---|---:|---:|---:|---|
+| `/` | Desktop | **94** | **100** | **100** | LCP `556 ms` · TTFB `73 ms` · CLS `0.00` |
+| `/` | Mobile | **94** | **100** | **100** | CLS `0.00` (Preview `noindex` lowered SEO to `66`) |
+| `/catalogue/hairstyles` | Desktop | **96** | **100** | **100** | LCP `1845 ms` · TTFB `71 ms` · CLS `0.00` |
+| `/catalogue/hairstyles` | Mobile | **96** | **100** | **100** | CLS `0.00` |
+
+> **Note:** Preview `<main>` semantic landmark was additionally added to [app/page.tsx](file:///C:/Users/alifa/.gemini/antigravity/scratch/StyleSense-AI/app/page.tsx) after the `5c38b66` Lighthouse run to resolve `landmark-one-main`.
+
+---
+
+## 4. User Testing & Interview Log Template (`[TO BE COMPLETED BY AUTHOR]`)
+
+> **Academic Integrity Notice:** No human user-testing sessions or interviews have been fabricated. Complete the 5 entries below with genuine participants using the live URL (`https://stylesense-ai-redesign.vercel.app/`).
+
+| # | Participant Role / Profile (No Real Name Required) | Device & Network Tested | Tasks Attempted (Register -> Analyze -> Recommend -> Barber Card -> Try-On) | Points of Confusion / Observed Friction | UI or Prompt Changes Made as a Result |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| **1** | `[TO BE COMPLETED BY AUTHOR]` | `[e.g., Android Chrome, 4G]` | `[Record actual observations]` | `[Record genuine confusion points]` | `[Record change if any]` |
+| **2** | `[TO BE COMPLETED BY AUTHOR]` | `[e.g., iPhone Safari, Wi-Fi]` | `[Record actual observations]` | `[Record genuine confusion points]` | `[Record change if any]` |
+| **3** | `[TO BE COMPLETED BY AUTHOR]` | `[e.g., Windows Laptop Chrome]` | `[Record actual observations]` | `[Record genuine confusion points]` | `[Record change if any]` |
+| **4** | `[TO BE COMPLETED BY AUTHOR]` | `[e.g., Professional Barber]` | `[Record actual observations]` | `[Record genuine confusion points]` | `[Record change if any]` |
+| **5** | `[TO BE COMPLETED BY AUTHOR]` | `[e.g., Female Salon Client]` | `[Record actual observations]` | `[Record genuine confusion points]` | `[Record change if any]` |

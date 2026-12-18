@@ -1,146 +1,107 @@
 # StyleSense AI
 
-**Tagline:** *Your Face. Your Style. Your Confidence.*
+> **Your Face. Your Style. Your Confidence.**  
+> For young adults who struggle to choose flattering hairstyles or beard styles and communicate specifications to their barber or stylist, **StyleSense AI** is a privacy-first Next.js full-stack platform combining on-device MediaPipe facial analysis, weighted recommendations, instant browser hair-colour tint previews, and editable/printable Barber Reference Cards.
 
-An AI-assisted personal hairstyle, beard, and grooming recommendation platform built with Next.js App Router, React, TypeScript, Tailwind CSS, MongoDB Atlas, Mongoose, Auth.js v5, Zod, and browser-side MediaPipe WebAssembly.
+- **Live Production URL:** [https://stylesense-ai-redesign.vercel.app/](https://stylesense-ai-redesign.vercel.app/)
+- **Evaluator Demo Account (Non-Admin, Populated Sample Data):**
+  - **Email:** `evaluator@stylesense.demo`
+  - **Password:** `StyleSenseEval!2026`
 
-> **Guidance Disclaimer:** StyleSense AI provides grooming guidance, geometric facial-proportion estimates, and visual previews—not guaranteed predictions of personal appearance.
->
-> **Budget Note:** Designed for zero-budget academic development using available free tiers and open-source technologies, subject to their usage limits, service terms, and availability.
+> **Guidance & Zero-Budget Note:** StyleSense AI provides grooming guidance, geometric proportion estimates, and colour-tint previews—not guaranteed aesthetic predictions. Designed for zero-budget academic development using open-source tools and free tiers subject to provider quotas and terms.
 
 ---
 
-## 1. Project Overview
+## Screenshots (Captured from Live Deployment)
 
-StyleSense AI helps men and women select hairstyles and beard styles suited to their facial proportions, hair characteristics, and daily maintenance preferences—then turns that decision into a structured, print/copy-ready **Barber & Salon Reference Card**.
+| Desktop Landing (`1440×900`) | Mobile Responsive (`390×844`) |
+| :---: | :---: |
+| ![Landing Desktop](docs/screenshots/landing-desktop.png) | ![Landing Mobile](docs/screenshots/landing-mobile.png) |
 
-## 2. Main Features
+| Dashboard Analytics & Barber Cards | Personalized Recommendations & Feedback | Hairstyles Catalogue (`27` Curated Styles) |
+| :---: | :---: | :---: |
+| ![Dashboard Analytics](docs/screenshots/dashboard-charts-desktop.png) | ![Recommendations & Feedback](docs/screenshots/recommendations-desktop.png) | ![Hairstyle Catalogue](docs/screenshots/catalogue-hairstyles-desktop.png) |
 
-- **Public Website:** Landing page, About, functional Contact form (persisted in MongoDB), Privacy Policy, and editable Terms & Conditions.
-- **Authentication & Onboarding:** Registration, Login, Logout, bcryptjs password hashing, Auth.js v5 sessions, server-side ownership enforcement, skippable non-gender-assuming onboarding, and cascading account deletion.
-- **Privacy-First Facial Analysis:** Upload or device-camera capture (JPG/PNG/WebP, max 4 MB), automatic EXIF/GPS stripping via canvas re-encoding, 4-part granular consent (storage, external preview, and academic evaluation are optional), and browser-side MediaPipe 478-landmark detection + sharpness/pose/lighting quality gates.
-- **Transparent Geometric Face-Shape Estimation:** Classifies Oval, Round, Square, Oblong, Heart, Diamond, or `inconclusive` with heuristic analysis-quality indicators and manual user override.
-- **Hair & Beard Recommendation Engine:** 27 curated styles (8 men's hairstyles, 8 women's hairstyles, 11 beard styles covering Clean Shave, Light Stubble, Heavy Stubble, Short Boxed, Full Beard, Goatee, Van Dyke, Circle Beard, Balbo, Extended Goatee, and Corporate Trim) ranked by a transparent 5-factor formula (Face 30%, Texture 25%, Length & Density 20%, Maintenance 15%, Style Vibe 10%) with side-by-side comparison.
-- **Provider-Independent Virtual Try-On:** Instant browser-based MediaPipe hair-colour preview (with before/after slider, intensity control, Reset, and Download) plus an experimental `CloudflareFlux2Klein4BProvider` behind `TryOnProvider` (disabled by default; deprecated SD 1.5 removed).
-- **Barber & Salon Reference Cards:** Copyable plain-text instructions, Print/PDF layout, and persistent database storage (`POST /api/barber-cards`).
-- **Protected Admin Console:** Server-side `role === "admin"` catalogue CRUD and Feedback/Contact inbox review.
+---
 
-## 3. Technology Stack
+## 1. Problem, Target Users & MoSCoW Scope
 
-| Layer | Technology | Status / Notes |
+- **Problem:** Clients frequently pick styles based on mismatched celebrity photos, waste money on unsuitable cuts, and struggle to describe guard numbers, taper heights, and necklines at the salon.
+- **Target Users:** Men and women seeking tailored haircut/beard guidance before visiting a barber or salon, and stylists needing structured reference specifications.
+- **Must Have (Live):** Registration/Login/Logout (`bcryptjs` + Auth.js v5), granular opt-in consent, `<= 1280px` EXIF-stripped image upload, MediaPipe 478-landmark validation & `< 60%` retake prompt, user trait confirmation gate, 27-style Men's/Women's/Beard catalogue, 5-factor weighted recommender with grounded explanations/fallback, Barber Reference Cards (full CRUD + single-page `@media print`), searchable/filterable paginated History, persisted `"Was this accurate?"` feedback, Dashboard SVG analytics, and persistent rate limiting.
+- **Should / Could Have:** Cached on-device MediaPipe hair-colour tinting with draggable Before/After slider, side-by-side style comparison, PWA `manifest.webmanifest`, and disabled-by-default experimental FLUX.2 `TryOnProvider` interface.
+
+---
+
+## 2. Technology Stack & System Architecture
+
+| Layer | Technology | Notes |
 |---|---|---|
-| Frontend | Next.js 15 (App Router), React 19, TypeScript (strict), Tailwind CSS v4, Lucide React | Implemented & Verified |
-| Backend | Node.js Next.js Route Handlers, Zod | Implemented & Verified |
-| Database | MongoDB Atlas (M0 Free Tier) + Mongoose | Implemented (requires `MONGODB_URI`) |
-| Authentication | Auth.js v5 (`next-auth`) + `bcryptjs` | Implemented (requires `AUTH_SECRET`) |
-| Rate Limiting | Persistent MongoDB TTL `RateLimit` collection + per-user `dailyQuota` | Serverless-safe (no in-memory Map) |
-| Computer Vision | `@mediapipe/tasks-vision` (Apache 2.0, browser WASM) | Implemented |
-| Image Storage | Cloudinary (optional per user storage consent) | Implemented (requires `CLOUDINARY_*`) |
-| Optional Text AI | Google Gemini API (strictly text-only grounded explanations; zero photos sent) | Optional with deterministic fallback |
-| Experimental Try-On | Cloudflare Workers AI `@cf/black-forest-labs/flux-2-klein-4b` (Apache 2.0) | Disabled by default (`ENABLE_EXPERIMENTAL_FLUX2_TRYON=false`) |
+| Frontend & PWA | Next.js 15 App Router, React 19, TypeScript, Tailwind CSS v4, Lucide React | Responsive mobile-first (`360px+`), custom SVG charts, `manifest.webmanifest` |
+| Backend & Validation | Node.js Next.js Route Handlers, Zod | Server-side auth, ownership checks, rate limits, schema validation |
+| Database | MongoDB Atlas M0 + Mongoose (`lib/db.ts` connection cache) | Least-privilege `readWrite@stylesense` DB user, `{ userId, createdAt }` compound indexes |
+| Authentication | Auth.js v5 (`next-auth`) + `bcryptjs` | JWT sessions (`trustHost: true`), IP + email credential throttling |
+| Computer Vision | `@mediapipe/tasks-vision` (Apache 2.0, browser WASM) | Face Detector, 478 Landmarker, cached Hair Segmenter (`hair_segmenter.tflite`) |
+| LLM & Prompts | `lib/ai.ts` + versioned `lib/prompts.ts` (`rec-explain-v1.1`) | Optional text-only grounded explanations (`max_tokens: 650`, 1 JSON retry + deterministic fallback; zero photos sent) |
+| Hosting | Vercel (`stylesense-ai`, Production `main`) | Automated CI builds, cron cleanup route (`/api/internal/process-deletions`) |
 
-## 4. Prerequisites
+```mermaid
+flowchart LR
+    Browser["User Browser<br/>Next.js UI + MediaPipe WASM + Canvas EXIF/Tint"]
+    Backend["Vercel Next.js Node.js API<br/>Auth.js v5 + Zod + 5-Factor Engine + lib/ai.ts"]
+    DB["MongoDB Atlas M0<br/>(readWrite@stylesense)"]
+    LLM["Optional Text-Only Gemini API<br/>(No Raw Photos Sent)"]
 
-- Node.js 20+ (verified on Node `v26.13.1`, npm `11.20.0`)
-- MongoDB Atlas M0 cluster (or local MongoDB instance)
-- Optional: Cloudinary free account (for optional portrait storage)
-- Optional: Google Gemini API key (for optional text-only explanation phrasing)
+    Browser -- "HTTPS + Ratios / EXIF-Stripped File" --> Backend
+    Backend -- "Cached Mongoose" --> DB
+    Backend -. "Grounded Candidate Slugs + History Context" .-> LLM
+```
 
-## 5. Installation
+---
+
+## 3. AI Pipeline & Evaluation Summary
+
+1. **7-Step Pipeline:** Input (`processForAnalysis` consent) -> Validate (MIME, magic bytes, dimensions, pose/blur/brightness, Auth & quota) -> Prepare (`<= 1280px` EXIF strip + user preferences + prior session `historySummary`) -> AI Model (MediaPipe + 5-factor ranker + `lib/ai.ts`) -> Verify (`GroundedExplanationsSchema` + `allowedSlugs` + 1 strict retry + deterministic fallback; `< 60%` retake CTA) -> Store (`FaceAnalysis`, `HairAnalysis`, `Recommendation` with `modelVersion`) -> Present (styled UI + Barber Card + persisted `"Was this accurate?"` feedback).
+2. **Evaluation Results (`npm run test:qa`):**
+   - 30-case synthetic geometric benchmark: **73.3% Top-1 (22/30)**, **90.0% Top-2 (27/30)**, **78.5% Macro F1**.
+   - Single exploratory real-portrait validation improved Hair Segmenter mask caching, smoothstep skin-edge anti-bleed, and dark-hair luminance lifting.
+
+Full engineering documentation lives in:
+- [System Design Specification](docs/system-design.md)
+- [AI Pipeline & Evaluation](docs/ai-evaluation.md)
+- [Testing, QA & Lighthouse Report](docs/testing-report.md)
+- [Final Report, Demo Script & Viva Guide](docs/report-and-submission-pack.md)
+
+---
+
+## 4. Local Setup & Verification
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/Faran70177784/StyleSense-AI.git
 cd StyleSense-AI
 npm install
-```
-
-## 6. Environment Configuration
-
-Copy `.env.example` to `.env.local` and fill in your credentials (never commit `.env.local`):
-
-```bash
-cp .env.example .env.local
-```
-
-Required for database-backed runtime:
-- `MONGODB_URI`
-- `AUTH_SECRET` (generate with `openssl rand -base64 32`)
-- `AUTH_URL=http://localhost:3000`
-- `AUTH_TRUST_HOST=true`
-
-Required for Vercel Cron deletion retry worker:
-- `CRON_SECRET`
-
-Optional / Feature-specific:
-- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (optional private `authenticated` image storage)
-- `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.0-flash` (optional text-only explanations; no user photos sent)
-- `ENABLE_EXPERIMENTAL_FLUX2_TRYON=false`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (experimental generative try-on; disabled by default)
-- `DAILY_COLOR_PREVIEW_SAVE_LIMIT=15` (daily cap for cloud-saving browser colour previews)
-
-## 7. Database Setup
-
-Seed the 27-style Hairstyle & Beard catalogue into MongoDB once `MONGODB_URI` is set:
-
-```bash
+cp .env.example .env.local   # Configure MONGODB_URI, AUTH_SECRET, CRON_SECRET, etc.
 npx tsx scripts/seed-styles.ts
-```
-
-To promote an account to administrator, update the user's `role` field directly in MongoDB (`{ role: "admin" }`). Users cannot elevate their role via registration or frontend requests.
-
-## 8. Local Development
-
-```bash
 npm run dev
 ```
 
-Visit `http://localhost:3000`.
-
-## 9. Testing
+Verify locally with:
 
 ```bash
-# ESLint check
 npm run lint
-
-# TypeScript strict check
 npm run typecheck
-
-# Unit tests (image magic bytes, dimensions, face quality, geometric classifier, Zod)
 npm run test:ai-vision
-
-# Manually constructed 30-case geometric fixture + recommendation + static security audit
 npm run test:qa
-
-# Security, consent, quota, deletion worker, cron auth, and health readiness tests
 npm run test:security
-
-# Live HTTP integration smoke tests (against running production server on port 3099)
-npm run test:smoke
-```
-
-## 10. Production Build
-
-```bash
+npm run test:mongodb
 npm run build
-npm run start
 ```
-
-## 11. Deployment
-
-See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for Vercel Hobby academic deployment steps, privacy/AI-training opt-out checks, and commercial migration requirements.
-
-## 12. Known Limitations
-
-See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for full details on 2D facial measurement uncertainty, hair/beard photograph limits, optional external provider dependencies, and academic vs. commercial hosting restrictions.
 
 ---
 
-### Additional Documentation
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md)
-- [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)
-- [docs/AI_PIPELINE.md](docs/AI_PIPELINE.md)
-- [docs/PRIVACY_AND_SECURITY.md](docs/PRIVACY_AND_SECURITY.md)
-- [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md)
-- [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)
-- [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)
-- [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md)
+## 5. Credits, Licenses & AI-Tool Declaration
+
+- **MediaPipe Tasks Vision** (Google LLC, Apache 2.0 License) — face detection, 478 facial landmarks, hair segmentation (`hair_segmenter.tflite`).
+- **Open-Source Stack:** Next.js, React, Tailwind CSS, Mongoose, Auth.js, Zod, Lucide Icons (MIT / Apache 2.0).
+- **Dataset References:** Documented ethically in `docs/research/dataset-research.md`; biased/small external datasets were excluded from training in favor of transparent geometric evaluation and consented fixtures.
+- **AI Coding Tool Usage Declaration:** AI coding assistance (Antigravity) was used to accelerate scaffolding, TypeScript refactoring, QA test authoring, and documentation formatting. All architecture decisions, prompts, security controls, and live verification steps were reviewed, tested, and verified directly by the project owner.
