@@ -126,7 +126,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please log in.", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
-    const body = await req.json();
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body.", code: "VALIDATION_ERROR" },
+        { status: 400 }
+      );
+    }
     const parsed = SaveLookbookSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
