@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/dashboard", "/onboarding", "/analyze", "/tryon", "/saved", "/history", "/settings", "/admin", "/api/"],
       },
     ],
-    sitemap: "https://stylesenseai-eight.vercel.app/sitemap.xml",
+    sitemap: "https://stylesense-ai-redesign.vercel.app/sitemap.xml",
   };
 }

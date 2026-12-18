@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const BASE_URL = "https://stylesenseai-eight.vercel.app";
+const BASE_URL = "https://stylesense-ai-redesign.vercel.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes = [

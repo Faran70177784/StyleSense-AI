@@ -24,7 +24,13 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://stylesenseai-eight.vercel.app"),
+  metadataBase: new URL("https://stylesense-ai-redesign.vercel.app"),
+  applicationName: "StyleSense AI",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "StyleSense AI",
+  },
   title: {
     default: "StyleSense AI — Personal Hairstyle, Beard & Grooming Advisory",
     template: "%s | StyleSense AI",
@@ -36,7 +42,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    url: "https://stylesenseai-eight.vercel.app/",
+    url: "https://stylesense-ai-redesign.vercel.app/",
     siteName: "StyleSense AI",
     title: "StyleSense AI — Your Face. Your Style. Your Confidence.",
     description:

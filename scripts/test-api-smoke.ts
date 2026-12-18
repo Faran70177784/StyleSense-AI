@@ -16,12 +16,15 @@ async function run() {
     "/register",
     "/catalogue/hairstyles",
     "/catalogue/beards",
+    "/manifest.webmanifest",
   ];
   for (const route of publicRoutes) {
     const res = await fetch(`${BASE}${route}`);
     assert.equal(res.status, 200, `Expected 200 for ${route}, got ${res.status}`);
-    const html = await res.text();
-    assert.ok(html.includes("StyleSense AI"), `Expected StyleSense AI branding on ${route}`);
+    if (route !== "/manifest.webmanifest") {
+      const html = await res.text();
+      assert.ok(html.includes("StyleSense AI"), `Expected StyleSense AI branding on ${route}`);
+    }
     console.log(`  PASS  GET ${route} -> 200 OK`);
   }
 
@@ -58,9 +61,13 @@ async function run() {
   // 3. Protected API routes (including private image proxy) enforce 401 Unauthorized
   const protectedApis = [
     { method: "GET", path: "/api/profile" },
+    { method: "GET", path: "/api/stats" },
     { method: "GET", path: "/api/history" },
     { method: "GET", path: "/api/saved" },
     { method: "GET", path: "/api/barber-cards" },
+    { method: "PATCH", path: "/api/barber-cards/507f1f77bcf86cd799439011" },
+    { method: "GET", path: "/api/analysis/507f1f77bcf86cd799439011/feedback" },
+    { method: "POST", path: "/api/analysis/507f1f77bcf86cd799439011/feedback" },
     { method: "GET", path: "/api/consent" },
     { method: "GET", path: "/api/admin/styles" },
     { method: "GET", path: "/api/admin/messages" },
