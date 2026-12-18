@@ -47,12 +47,13 @@ function getGeminiModel(): string {
 }
 
 function extractJsonObject(rawText: string): unknown {
-  const start = rawText.indexOf("{");
-  const end = rawText.lastIndexOf("}");
+  const withoutThink = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const start = withoutThink.indexOf("{");
+  const end = withoutThink.lastIndexOf("}");
   if (start === -1 || end === -1 || end <= start) {
     throw new Error("No JSON object found in model output.");
   }
-  return JSON.parse(rawText.slice(start, end + 1));
+  return JSON.parse(withoutThink.slice(start, end + 1));
 }
 
 async function callGeminiAPI(
@@ -579,8 +580,8 @@ export async function generateGroundedStylistReply(input: {
     styleVibe: input.context.styleVibe,
     genderFocus: input.context.genderFocus,
     topRecommendations: input.context.topRecommendations.slice(0, 4),
-    savedCardNames: input.context.savedCardNames.slice(0, 5),
-    catalogueStyles: input.context.catalogueStyles.slice(0, 14).map((s) => ({
+    savedCardNames: input.context.savedCardNames.slice(0, 4),
+    catalogueStyles: input.context.catalogueStyles.slice(0, 10).map((s) => ({
       slug: s.slug,
       name: s.name,
       category: s.category,
@@ -591,7 +592,7 @@ export async function generateGroundedStylistReply(input: {
 
   const recentTurns = input.history
     .slice(-4)
-    .map((m) => `${m.role.toUpperCase()}: ${sanitizeUserAssistantInput(m.content).slice(0, 300)}`)
+    .map((m) => `${m.role.toUpperCase()}: ${sanitizeUserAssistantInput(m.content).slice(0, 260)}`)
     .join("\n");
 
   const userPrompt =
@@ -599,40 +600,51 @@ export async function generateGroundedStylistReply(input: {
     (recentTurns ? `RECENT_HISTORY:\n${recentTurns}\n\n` : "") +
     `<USER_QUERY>\n${sanitized}\n</USER_QUERY>`;
 
-  // 1. Try Cloudflare Workers AI text models
+  // Strict overall LLM wall-clock deadline so Vercel serverless route NEVER hits 504 timeout
+  const llmDeadline = Date.now() + 15000;
+  const remainingMs = () => llmDeadline - Date.now();
+
+  // 1. Try Cloudflare Workers AI text models within remaining budget
   if (process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.CLOUDFLARE_API_TOKEN?.trim()) {
     const primaryModel =
       process.env.CLOUDFLARE_TEXT_MODEL?.trim() || "@cf/zai-org/glm-4.7-flash";
     const secondaryModel =
       process.env.CLOUDFLARE_TEXT_FALLBACK_MODEL?.trim() || "@cf/google/gemma-4-26b-a4b-it";
-    const modelsToTry = Array.from(
-      new Set([primaryModel, secondaryModel, "@cf/meta/llama-3.1-8b-instruct"])
-    );
-    for (const model of modelsToTry) {
+    const modelsWithCaps: Array<{ model: string; capMs: number }> = [
+      { model: primaryModel, capMs: 6500 },
+      { model: secondaryModel, capMs: 4500 },
+      { model: "@cf/meta/llama-3.1-8b-instruct", capMs: 3800 },
+    ];
+    const seen = new Set<string>();
+    for (const entry of modelsWithCaps) {
+      if (seen.has(entry.model)) continue;
+      seen.add(entry.model);
+      const budget = Math.min(entry.capMs, remainingMs());
+      if (budget < 1500) break;
       try {
-        const raw = await callCloudflareTextModel(model, userPrompt);
+        const raw = await callCloudflareTextModel(entry.model, userPrompt, budget);
         const parsed = parseAssistantOutput(raw, allowedSlugs);
         return {
           ...parsed,
-          modelUsed: `${model}:${ASSISTANT_PROMPT_VERSION}`,
+          modelUsed: `${entry.model}:${ASSISTANT_PROMPT_VERSION}`,
           source: "cloudflare_llm",
         };
       } catch (err) {
         console.warn(
-          `Cloudflare text assistant (${model}) failed:`,
+          `Cloudflare text assistant (${entry.model}) failed:`,
           err instanceof Error ? err.message : err
         );
       }
     }
   }
 
-  // 2. Try Gemini text-only API
-  if (isGeminiConfigured()) {
+  // 2. Try Gemini text-only API if budget remains
+  if (isGeminiConfigured() && remainingMs() >= 2000) {
     try {
       const raw = await callGeminiAPI(
         [{ text: `${STYLIST_ASSISTANT_SYSTEM_PROMPT}\n\n${userPrompt}` }],
         ASSISTANT_MAX_TOKENS,
-        14000
+        Math.min(6000, remainingMs())
       );
       const parsed = parseAssistantOutput(raw, allowedSlugs);
       return {
@@ -645,10 +657,10 @@ export async function generateGroundedStylistReply(input: {
     }
   }
 
-  // 3. Try OpenAI text-only API
-  if (process.env.OPENAI_API_KEY?.trim()) {
+  // 3. Try OpenAI text-only API if budget remains
+  if (process.env.OPENAI_API_KEY?.trim() && remainingMs() >= 2000) {
     try {
-      const raw = await callOpenAITextModel(userPrompt);
+      const raw = await callOpenAITextModel(userPrompt, Math.min(6000, remainingMs()));
       const parsed = parseAssistantOutput(raw, allowedSlugs);
       const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
       return {
