@@ -319,8 +319,11 @@ export interface StylistAssistantResult extends AssistantStructuredOutput {
   source: "cloudflare_llm" | "gemini_llm" | "openai_llm" | "deterministic_fallback";
 }
 
-function parseAssistantOutput(rawText: string, allowedSlugs: Set<string>): AssistantStructuredOutput {
-  const obj = extractJsonObject(rawText);
+function parseAssistantOutput(rawPayload: unknown, allowedSlugs: Set<string>): AssistantStructuredOutput {
+  const obj =
+    rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)
+      ? rawPayload
+      : extractJsonObject(String(rawPayload ?? ""));
   const parsed = AssistantOutputSchema.safeParse(obj);
   if (!parsed.success) {
     throw new Error(`AssistantOutputSchema failed: ${parsed.error.issues[0]?.message ?? "invalid"}`);
@@ -336,8 +339,8 @@ function parseAssistantOutput(rawText: string, allowedSlugs: Set<string>): Assis
 async function callCloudflareTextModel(
   model: string,
   userPrompt: string,
-  timeoutMs = 14000
-): Promise<string> {
+  timeoutMs = 7000
+): Promise<unknown> {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
   if (!accountId || !apiToken) {
@@ -363,30 +366,49 @@ async function callCloudflareTextModel(
           { role: "system", content: STYLIST_ASSISTANT_SYSTEM_PROMPT },
           { role: "user", content: userPrompt },
         ],
-        max_tokens: Math.max(ASSISTANT_MAX_TOKENS, 1200),
+        max_tokens: Math.max(ASSISTANT_MAX_TOKENS, 900),
         temperature: 0.25,
       }),
     });
 
     if (res.status === 429) {
-      throw new AIProviderError("AI_QUOTA_EXCEEDED", "Cloudflare text quota reached.", 429);
+      throw new AIProviderError("AI_QUOTA_EXCEEDED", `Cloudflare quota exceeded (HTTP 429)`, 429);
     }
     if (!res.ok) {
-      throw new AIProviderError("AI_PROVIDER_ERROR", `Cloudflare status ${res.status}`, 502);
+      const errBody = (await res.json().catch(() => null)) as {
+        errors?: Array<{ code?: number; message?: string }>;
+      } | null;
+      const cfCode = errBody?.errors?.[0]?.code;
+      const cfMsg = errBody?.errors?.[0]?.message?.slice(0, 120);
+      const detail = `HTTP ${res.status}${cfCode ? ` code=${cfCode}` : ""}${
+        cfMsg ? ` (${cfMsg})` : ""
+      }`;
+      throw new AIProviderError("AI_PROVIDER_ERROR", detail, 502);
     }
 
     const payload = (await res.json()) as {
-      result?: { response?: string; choices?: Array<{ message?: { content?: string } }> };
-      choices?: Array<{ message?: { content?: string } }>;
+      result?:
+        | string
+        | {
+            response?: unknown;
+            choices?: Array<{ message?: { content?: unknown } }>;
+          };
+      response?: unknown;
+      choices?: Array<{ message?: { content?: unknown } }>;
     };
-    const text =
-      payload?.result?.response ??
-      payload?.result?.choices?.[0]?.message?.content ??
-      payload?.choices?.[0]?.message?.content;
-    if (!text) {
+
+    const output =
+      typeof payload?.result === "string"
+        ? payload.result
+        : payload?.result?.response ??
+          payload?.result?.choices?.[0]?.message?.content ??
+          payload?.response ??
+          payload?.choices?.[0]?.message?.content;
+
+    if (output === undefined || output === null || output === "") {
       throw new AIProviderError("AI_INVALID_OUTPUT", "Empty Cloudflare text response.", 502);
     }
-    return text;
+    return output;
   } finally {
     clearTimeout(timer);
   }
@@ -604,16 +626,16 @@ export async function generateGroundedStylistReply(input: {
   const llmDeadline = Date.now() + 15000;
   const remainingMs = () => llmDeadline - Date.now();
 
-  // 1. Try Cloudflare Workers AI text models within remaining budget
+  // 1. Try fast, low-latency Cloudflare Workers AI text models first within the 15s total budget
   if (process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.CLOUDFLARE_API_TOKEN?.trim()) {
-    const primaryModel =
-      process.env.CLOUDFLARE_TEXT_MODEL?.trim() || "@cf/zai-org/glm-4.7-flash";
-    const secondaryModel =
-      process.env.CLOUDFLARE_TEXT_FALLBACK_MODEL?.trim() || "@cf/google/gemma-4-26b-a4b-it";
+    const configuredPrimary = process.env.CLOUDFLARE_TEXT_MODEL?.trim();
+    const configuredSecondary = process.env.CLOUDFLARE_TEXT_FALLBACK_MODEL?.trim();
     const modelsWithCaps: Array<{ model: string; capMs: number }> = [
-      { model: primaryModel, capMs: 6500 },
-      { model: secondaryModel, capMs: 4500 },
-      { model: "@cf/meta/llama-3.1-8b-instruct", capMs: 3800 },
+      ...(configuredPrimary ? [{ model: configuredPrimary, capMs: 6000 }] : []),
+      { model: "@cf/meta/llama-3.1-8b-instruct-fast", capMs: 6000 },
+      { model: "@cf/meta/llama-3.1-8b-instruct", capMs: 4500 },
+      ...(configuredSecondary ? [{ model: configuredSecondary, capMs: 4000 }] : []),
+      { model: "@cf/google/gemma-4-26b-a4b-it", capMs: 3500 },
     ];
     const seen = new Set<string>();
     for (const entry of modelsWithCaps) {
@@ -630,10 +652,15 @@ export async function generateGroundedStylistReply(input: {
           source: "cloudflare_llm",
         };
       } catch (err) {
-        console.warn(
-          `Cloudflare text assistant (${entry.model}) failed:`,
-          err instanceof Error ? err.message : err
-        );
+        const reason =
+          err instanceof AIProviderError
+            ? `${err.code}: ${err.message}`
+            : err instanceof Error && err.name === "AbortError"
+            ? `TIMEOUT (${budget}ms)`
+            : err instanceof Error
+            ? err.message
+            : "Unknown error";
+        console.warn(`Cloudflare text assistant (${entry.model}) failed -> ${reason}`);
       }
     }
   }
