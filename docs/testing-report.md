@@ -49,6 +49,7 @@
 | `npm run test:security` | Consent defaults, `PendingDeletion` retry worker, 15/day quota race check, cron auth, health readiness | **PASS** (`11/11` suites passed) |
 | `npm run test:mongodb` | Atlas `readWrite@stylesense` SCRAM auth, ping, collection read, isolated R/W/D test | **PASS** |
 | `npm run test:smoke` (`https://stylesense-ai-redesign.vercel.app`) | Unauthenticated public `200`, protected `307`, forged cookie `307`, protected API `401` (incl. `/assistant`, `/routine`, `/api/tryon/*`), health `200` | **PASS** (`57/57` checks) |
+| `npx tsx scripts/verify-prod-v2.ts` (`d54c037`) | Full Production E2E journey: health/31 styles, register/login/onboarding (`genderFocus=all`), ephemeral analysis->recs->feedback, `/api/assistant` (`grounded-stylist-engine-v1.0` within 15s budget), `/api/routine` + `/api/stats` trim countdown, Barber Card CRUD + public `/card/[shareToken]` zero-PII + revoke `404`, cascading cleanup | **PASS** (`7/7` steps passed) |
 | `npm audit` | Non-breaking `npm audit fix` applied (`next 15.5.31`, `mongoose 8.24.15`). 5 semver-major transitive advisories remain (`mongodb`/`mongoose 9`, `postcss`/`next 16`, `zod 4`) — not auto-forced to avoid breaking Next 15/Auth.js v5; mitigated by strict `+srv`/`*.mongodb.net` checks, bounded Zod schemas, and static Tailwind CSS compilation. | **DOCUMENTED** |
 
 ---
@@ -61,16 +62,16 @@
   - **Broken images:** `0` (`16/16` hairstyles + `11/11` beards loaded cleanly)
   - **Console / 5xx runtime errors:** `0` on latest Vercel Preview (`dpl_2tfaLEPvsHWsbn84kGNgkGQV1wcF`) and Production (`dpl_8t2SbmxQYmvnGTJSDZQu72YgqQDt`)
 
-### 3.2 Lighthouse Metrics (Executed on Live Preview Deployment `5c38b66`)
+### 3.2 Headless Lighthouse Audit on Live Production (`https://stylesense-ai-redesign.vercel.app/`, `7d7f676`)
 
-| Route | Viewport | Accessibility | Best Practices | Agentic Browsing | Observed Trace Metrics |
-|---|---|---:|---:|---:|---|
-| `/` | Desktop | **94** | **100** | **100** | LCP `556 ms` · TTFB `73 ms` · CLS `0.00` |
-| `/` | Mobile | **94** | **100** | **100** | CLS `0.00` (Preview `noindex` lowered SEO to `66`) |
-| `/catalogue/hairstyles` | Desktop | **96** | **100** | **100** | LCP `1845 ms` · TTFB `71 ms` · CLS `0.00` |
-| `/catalogue/hairstyles` | Mobile | **96** | **100** | **100** | CLS `0.00` |
+| Route | Viewport | Performance | Accessibility | Best Practices | SEO | Observed Metrics & Contrast |
+|---|---|---:|---:|---:|---:|---|
+| `/` | Desktop | **100** | **100** | **100** | **100** | LCP `554 ms` · CLS `0` · `0` contrast fails |
+| `/` | Mobile | **94** | **100** | **100** | **100** | LCP `951 ms` · CLS `0` · `0` contrast fails |
+| `/catalogue/hairstyles` | Desktop | **100** | **100** | **100** | **100** | LCP `508 ms` · CLS `0` · `0` contrast fails |
+| `/catalogue/hairstyles` | Mobile | **93** | **100** | **100** | **100** | LCP `2017 ms` · CLS `0` · `0` contrast fails |
 
-> **Note:** Preview `<main>` semantic landmark was added to [app/page.tsx](file:///C:/Users/alifa/.gemini/antigravity/scratch/StyleSense-AI/app/page.tsx) after the `5c38b66` Lighthouse run to resolve `landmark-one-main`, and Enterprise v2 subsequently replaced `#77766F`/`#8E8C84` and light-background accent tokens with WCAG AA contrast colors (`#5F5E57`, `#565C4B`, `#7A6136`) across public and protected UI components.
+> **Contrast & SEO Resolution:** After fixing low-contrast muted/accent tokens (`#737A66` -> `#565C4B`, `#B69A70` -> `#7A6136` on light backgrounds, `#77766F`/`#8E8C84` -> `#5F5E57`) and adding per-page canonical URLs in [app/catalogue/hairstyles/page.tsx](file:///C:/Users/alifa/.gemini/antigravity/scratch/StyleSense-AI/app/catalogue/hairstyles/page.tsx) and [app/catalogue/beards/page.tsx](file:///C:/Users/alifa/.gemini/antigravity/scratch/StyleSense-AI/app/catalogue/beards/page.tsx), headless Lighthouse achieved **100 Accessibility**, **100 Best Practices**, and **100 SEO** with `0` contrast failures across all Desktop & Mobile runs.
 
 ---
 
