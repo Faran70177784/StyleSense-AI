@@ -187,7 +187,7 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
         {/* Editorial Heading */}
         <div className="flex flex-col justify-between gap-4 border-b border-[#E7E3DA] pb-6 sm:flex-row sm:items-end">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#B69A70]">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7A6136]">
               {mode === "hairstyles" ? "Hairstyle Library" : "Beard & Facial Hair Library"}
             </p>
             <h1 className="font-display mt-1 text-3xl font-semibold text-[#20211F] sm:text-4xl">

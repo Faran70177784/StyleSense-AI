@@ -245,25 +245,41 @@ export async function generateIdentityTryOnPreview(
   return provider.generateEdit(input);
 }
 
+const optStr = (maxLen: number) =>
+  z
+    .string()
+    .trim()
+    .max(maxLen)
+    .nullish()
+    .transform((v) => (v && v.length > 0 ? v : undefined));
+
 export const AssistantCardDraftSchema = z.object({
   title: z.string().trim().min(2).max(120),
   hairstyleName: z.string().trim().min(2).max(100),
-  beardStyleName: z.string().trim().max(100).optional(),
+  beardStyleName: optStr(100),
   topStyle: z.string().trim().min(2).max(200),
   topLength: z.string().trim().min(1).max(120),
   sideStyle: z.string().trim().min(2).max(200),
   fadeType: z.string().trim().min(1).max(120),
   backStyle: z.string().trim().min(2).max(200),
-  beardDetails: z.string().trim().max(300).optional(),
+  beardDetails: optStr(300),
   stylingInstructions: z.string().trim().min(5).max(800),
-  barberNotes: z.string().trim().max(400).optional(),
+  barberNotes: optStr(400),
 });
 
 export const AssistantOutputSchema = z.object({
   reply: z.string().trim().min(10).max(2500),
-  recommendedStyleSlugs: z.array(z.string().trim()).max(5).default([]),
-  actionableSteps: z.array(z.string().trim().min(3).max(240)).max(6).default([]),
-  suggestedCardDraft: AssistantCardDraftSchema.optional(),
+  recommendedStyleSlugs: z
+    .array(z.string().trim())
+    .max(5)
+    .nullish()
+    .transform((v) => v ?? []),
+  actionableSteps: z
+    .array(z.string().trim().min(3).max(240))
+    .max(6)
+    .nullish()
+    .transform((v) => v ?? []),
+  suggestedCardDraft: AssistantCardDraftSchema.nullish().transform((v) => v ?? undefined),
 });
 
 export type AssistantStructuredOutput = z.infer<typeof AssistantOutputSchema>;
@@ -346,8 +362,8 @@ async function callCloudflareTextModel(
           { role: "system", content: STYLIST_ASSISTANT_SYSTEM_PROMPT },
           { role: "user", content: userPrompt },
         ],
-        max_tokens: ASSISTANT_MAX_TOKENS,
-        temperature: 0.3,
+        max_tokens: Math.max(ASSISTANT_MAX_TOKENS, 1200),
+        temperature: 0.25,
       }),
     });
 
@@ -589,7 +605,10 @@ export async function generateGroundedStylistReply(input: {
       process.env.CLOUDFLARE_TEXT_MODEL?.trim() || "@cf/zai-org/glm-4.7-flash";
     const secondaryModel =
       process.env.CLOUDFLARE_TEXT_FALLBACK_MODEL?.trim() || "@cf/google/gemma-4-26b-a4b-it";
-    for (const model of [primaryModel, secondaryModel]) {
+    const modelsToTry = Array.from(
+      new Set([primaryModel, secondaryModel, "@cf/meta/llama-3.1-8b-instruct"])
+    );
+    for (const model of modelsToTry) {
       try {
         const raw = await callCloudflareTextModel(model, userPrompt);
         const parsed = parseAssistantOutput(raw, allowedSlugs);
@@ -599,7 +618,10 @@ export async function generateGroundedStylistReply(input: {
           source: "cloudflare_llm",
         };
       } catch (err) {
-        console.warn(`Cloudflare text assistant (${model}) failed:`, err instanceof Error ? err.message : err);
+        console.warn(
+          `Cloudflare text assistant (${model}) failed:`,
+          err instanceof Error ? err.message : err
+        );
       }
     }
   }

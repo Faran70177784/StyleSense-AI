@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
+import { computeTrimMetrics } from "@/lib/routine-service";
+import { todayDateKey } from "@/lib/utils";
 import { AnalysisSession } from "@/models/AnalysisSession";
 import { BarberCard } from "@/models/BarberCard";
 import { Feedback } from "@/models/Feedback";
+import { RoutineLog } from "@/models/RoutineLog";
 import { SavedStyle } from "@/models/SavedStyle";
 import { TryOnJob } from "@/models/TryOnJob";
 
@@ -22,6 +25,7 @@ export async function GET() {
       barberCardsCount,
       tryOnCount,
       feedbackDocs,
+      routineDoc,
     ] = await Promise.all([
       AnalysisSession.find({ userId: authUser.id })
         .sort({ createdAt: -1 })
@@ -34,6 +38,7 @@ export async function GET() {
       Feedback.find({ userId: authUser.id })
         .select("wasAccurate targetType createdAt")
         .lean(),
+      RoutineLog.findOne({ userId: authUser.id }).lean(),
     ]);
 
     const shapeCounts: Record<string, number> = {};
@@ -73,6 +78,17 @@ export async function GET() {
       .sort((a, b) => b[1] - a[1])
       .map(([shape, count]) => ({ shape, count }));
 
+    const currentDateKey = todayDateKey();
+    const routineSteps = routineDoc?.steps ?? [];
+    const stepsCompletedToday =
+      routineDoc?.lastCheckInDateKey === currentDateKey
+        ? routineSteps.filter((s) => s.completedToday).length
+        : 0;
+    const trimMetrics = computeTrimMetrics(
+      routineDoc?.lastHaircutDate,
+      routineDoc?.trimIntervalWeeks
+    );
+
     return NextResponse.json({
       totals: {
         analyses: sessions.length,
@@ -88,6 +104,11 @@ export async function GET() {
         accurate: accurateCount,
         needsAdjustment: totalFeedback - accurateCount,
         accuracyRatePct,
+      },
+      routineSummary: {
+        stepsCompletedToday,
+        totalSteps: routineSteps.length,
+        trim: trimMetrics,
       },
     });
   } catch (err) {

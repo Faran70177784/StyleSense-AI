@@ -35,7 +35,7 @@ export function PublicHeader() {
             <span className="font-display text-xl font-semibold tracking-tight text-[#20211F]">
               StyleSense
             </span>{" "}
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#737A66]">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#565C4B]">
               AI
             </span>
           </div>

@@ -405,7 +405,7 @@ export default function LandingPage() {
       {/* Final CTA */}
       <section className="border-t border-[#E7E3DA] bg-white py-14">
         <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#B69A70]">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7A6136]">
             Your Face. Your Style. Your Confidence.
           </p>
           <h2 className="font-display mt-2 text-3xl font-semibold text-[#20211F] sm:text-4xl">
