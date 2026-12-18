@@ -51,7 +51,7 @@ export function PublicHeader() {
               className={`text-sm font-medium transition-colors ${
                 isActive(item.href)
                   ? "text-[#20211F] underline decoration-[#B69A70] decoration-2 underline-offset-8"
-                  : "text-[#77766F] hover:text-[#20211F]"
+                  : "text-[#5F5E57] hover:text-[#20211F]"
               }`}
             >
               {item.label}
@@ -126,7 +126,7 @@ export function PublicHeader() {
                 className={`rounded-xl px-3 py-2.5 text-sm font-medium ${
                   isActive(item.href)
                     ? "bg-[#F7F5F0] font-semibold text-[#20211F]"
-                    : "text-[#77766F] hover:bg-[#F7F5F0] hover:text-[#20211F]"
+                    : "text-[#5F5E57] hover:bg-[#F7F5F0] hover:text-[#20211F]"
                 }`}
               >
                 {item.label}
@@ -135,7 +135,7 @@ export function PublicHeader() {
             <Link
               href="/contact"
               onClick={() => setMobileOpen(false)}
-              className="rounded-xl px-3 py-2.5 text-sm font-medium text-[#77766F] hover:bg-[#F7F5F0] hover:text-[#20211F]"
+              className="rounded-xl px-3 py-2.5 text-sm font-medium text-[#5F5E57] hover:bg-[#F7F5F0] hover:text-[#20211F]"
             >
               Contact
             </Link>

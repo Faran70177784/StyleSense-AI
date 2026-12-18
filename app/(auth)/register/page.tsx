@@ -72,7 +72,7 @@ export default function RegisterPage() {
         <div className="mx-auto w-full max-w-md">
           <Link
             href="/"
-            className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#77766F] transition-colors hover:text-[#20211F]"
+            className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#5F5E57] transition-colors hover:text-[#20211F]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back to Home
@@ -84,7 +84,7 @@ export default function RegisterPage() {
                 <Sparkles className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#77766F]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5F5E57]">
                   Personal Consultation Setup
                 </p>
                 <h1 className="font-display text-2xl font-semibold text-[#20211F]">
@@ -93,7 +93,7 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <p className="mt-3 text-sm text-[#77766F]">
+            <p className="mt-3 text-sm text-[#5F5E57]">
               Save analyses, colour previews, and tailored Barber Reference Cards in one private workspace.
             </p>
 
@@ -112,7 +112,7 @@ export default function RegisterPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Syed Faran Ali"
-                  className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#20211F] placeholder:text-[#77766F]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#20211F] placeholder:text-[#5F5E57]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -129,7 +129,7 @@ export default function RegisterPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#20211F] placeholder:text-[#77766F]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#20211F] placeholder:text-[#5F5E57]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -148,13 +148,13 @@ export default function RegisterPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="At least 8 characters"
-                    className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] py-2.5 pl-3.5 pr-11 text-sm text-[#20211F] placeholder:text-[#77766F]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] py-2.5 pl-3.5 pr-11 text-sm text-[#20211F] placeholder:text-[#5F5E57]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#77766F] transition-colors hover:bg-[#F7F5F0] hover:text-[#20211F]"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5F5E57] transition-colors hover:bg-[#F7F5F0] hover:text-[#20211F]"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -162,14 +162,14 @@ export default function RegisterPage() {
                 <div className="mt-2 flex flex-wrap gap-3 text-[11px]">
                   <span
                     className={`inline-flex items-center gap-1 ${
-                      hasMinLength ? "font-medium text-[#737A66]" : "text-[#77766F]"
+                      hasMinLength ? "font-medium text-[#737A66]" : "text-[#5F5E57]"
                     }`}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />8+ characters
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 ${
-                      hasLetterAndNumber ? "font-medium text-[#737A66]" : "text-[#77766F]"
+                      hasLetterAndNumber ? "font-medium text-[#737A66]" : "text-[#5F5E57]"
                     }`}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -197,7 +197,7 @@ export default function RegisterPage() {
                       className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
                         groomingCategory === opt.value
                           ? "border-[#242521] bg-[#242521] text-[#F7F5F0]"
-                          : "border-[#E7E3DA] bg-[#FCFBF8] text-[#77766F] hover:border-[#B69A70] hover:text-[#20211F]"
+                          : "border-[#E7E3DA] bg-[#FCFBF8] text-[#5F5E57] hover:border-[#B69A70] hover:text-[#20211F]"
                       }`}
                     >
                       {opt.label}
@@ -225,7 +225,7 @@ export default function RegisterPage() {
               </button>
             </form>
 
-            <div className="mt-5 flex items-start gap-2 rounded-xl border border-[#E7E3DA] bg-[#F7F5F0]/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#77766F]">
+            <div className="mt-5 flex items-start gap-2 rounded-xl border border-[#E7E3DA] bg-[#F7F5F0]/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#5F5E57]">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#737A66]" aria-hidden="true" />
               <span>
                 By creating an account you agree to our{" "}
@@ -240,7 +240,7 @@ export default function RegisterPage() {
               </span>
             </div>
 
-            <p className="mt-5 text-center text-xs text-[#77766F]">
+            <p className="mt-5 text-center text-xs text-[#5F5E57]">
               Already have an account?{" "}
               <Link
                 href="/login"

@@ -195,12 +195,12 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
                 ? "Curated Men's & Women's Hairstyles"
                 : "Curated Beard Style Catalogue"}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-[#77766F]">
+            <p className="mt-2 max-w-2xl text-sm text-[#5F5E57]">
               Filter by face-shape compatibility, daily maintenance, and category—inspect full cut
               specifications, or open any style&apos;s print-ready Barber Reference Card.
             </p>
           </div>
-          <p className="shrink-0 text-xs font-medium text-[#77766F]">
+          <p className="shrink-0 text-xs font-medium text-[#5F5E57]">
             {loading ? "Loading..." : `${sortedStyles.length} styles displayed`}
           </p>
         </div>
@@ -214,7 +214,7 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
             <label htmlFor="catalogue-search" className="sr-only">
               Search styles
             </label>
-            <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#77766F]" />
+            <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#5F5E57]" />
             <input
               id="catalogue-search"
               name="q"
@@ -222,7 +222,7 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search styles..."
-              className="h-10 w-full rounded-xl border border-[#E7E3DA] bg-[#F7F5F0]/50 pr-3 pl-9 text-sm text-[#20211F] placeholder:text-[#77766F] focus:border-[#B69A70] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[#E7E3DA] bg-[#F7F5F0]/50 pr-3 pl-9 text-sm text-[#20211F] placeholder:text-[#5F5E57] focus:border-[#B69A70] focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -291,7 +291,7 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
             <label htmlFor="catalogue-sort" className="sr-only">
               Sort styles
             </label>
-            <ArrowUpDown className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#77766F]" />
+            <ArrowUpDown className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#5F5E57]" />
             <select
               id="catalogue-sort"
               name="sort"
@@ -410,7 +410,7 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
             <p className="mt-3 text-base font-semibold text-[#20211F]">
               No styles match your current filters
             </p>
-            <p className="mt-1 text-xs text-[#77766F]">
+            <p className="mt-1 text-xs text-[#5F5E57]">
               Clear your search or reset filters to explore the full catalogue.
             </p>
             <button
@@ -454,11 +454,11 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
                     <h2 className="font-display text-2xl font-semibold leading-snug text-[#20211F]">
                       {style.name}
                     </h2>
-                    <p className="mt-1.5 flex-1 text-xs leading-relaxed text-[#77766F]">
+                    <p className="mt-1.5 flex-1 text-xs leading-relaxed text-[#5F5E57]">
                       {style.description}
                     </p>
 
-                    <div className="mt-3 space-y-2 border-t border-[#E7E3DA] pt-3 text-[11px] text-[#77766F]">
+                    <div className="mt-3 space-y-2 border-t border-[#E7E3DA] pt-3 text-[11px] text-[#5F5E57]">
                       <div className="flex flex-wrap gap-1.5">
                         {style.suitableFaceShapes.slice(0, 4).map((shape) => (
                           <span
@@ -506,7 +506,7 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
                         aria-label={isSaved ? `Remove ${style.name} from saved` : `Save ${style.name}`}
                         className={`inline-flex h-9 items-center justify-center gap-1 rounded-xl border px-3 text-xs font-semibold transition ${isSaved
                           ? "border-[#737A66] bg-[#737A66]/10 text-[#20211F]"
-                          : "border-[#E7E3DA] text-[#77766F] hover:border-[#B69A70] hover:text-[#20211F]"
+                          : "border-[#E7E3DA] text-[#5F5E57] hover:border-[#B69A70] hover:text-[#20211F]"
                           }`}
                       >
                         {isSaved ? (
@@ -547,13 +547,13 @@ export function CatalogueBrowser({ mode }: { mode: "hairstyles" | "beards" }) {
                 type="button"
                 onClick={() => setDetailStyle(null)}
                 aria-label="Close style details"
-                className="rounded-lg p-1 text-[#77766F] hover:bg-[#F7F5F0] hover:text-[#20211F]"
+                className="rounded-lg p-1 text-[#5F5E57] hover:bg-[#F7F5F0] hover:text-[#20211F]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-3 text-xs leading-relaxed text-[#77766F]">
+            <div className="mt-4 space-y-3 text-xs leading-relaxed text-[#5F5E57]">
               <p className="text-sm text-[#20211F]">{detailStyle.description}</p>
               <div className="rounded-xl border border-[#E7E3DA] bg-[#F7F5F0] p-3.5 space-y-1.5">
                 <p>

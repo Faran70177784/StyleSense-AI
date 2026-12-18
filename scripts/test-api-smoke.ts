@@ -29,7 +29,17 @@ async function run() {
   }
 
   // 2. Protected routes redirect unauthenticated visitors AND fabricated session cookies to /login
-  const protectedRoutes = ["/dashboard", "/onboarding", "/analyze", "/saved", "/history", "/settings", "/admin"];
+  const protectedRoutes = [
+    "/dashboard",
+    "/onboarding",
+    "/analyze",
+    "/assistant",
+    "/routine",
+    "/saved",
+    "/history",
+    "/settings",
+    "/admin",
+  ];
   for (const route of protectedRoutes) {
     const res = await fetch(`${BASE}${route}`, { redirect: "manual" });
     assert.ok(
@@ -81,6 +91,12 @@ async function run() {
     { method: "GET", path: "/api/tryon/lookbook" },
     { method: "POST", path: "/api/tryon/lookbook" },
     { method: "GET", path: "/api/tryon/capabilities" },
+    { method: "GET", path: "/api/assistant" },
+    { method: "POST", path: "/api/assistant" },
+    { method: "DELETE", path: "/api/assistant" },
+    { method: "GET", path: "/api/routine" },
+    { method: "POST", path: "/api/routine" },
+    { method: "POST", path: "/api/barber-cards/507f1f77bcf86cd799439011/share" },
     { method: "POST", path: "/api/internal/process-deletions" },
   ];
   for (const api of protectedApis) {

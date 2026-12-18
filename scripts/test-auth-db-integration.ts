@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
+import { SEED_STYLES } from "../lib/style-catalogue-data";
 
 const BASE = process.env.TEST_BASE_URL || "http://127.0.0.1:3099";
 
@@ -165,8 +166,8 @@ async function run() {
     const catJson = await catRes.json();
     assert.equal(catRes.status, 200);
     assert.equal(catJson.source, "mongodb");
-    assert.equal(catJson.styles.length, 27);
-    console.log("  PASS [2] GET /api/catalogue returns 27 seeded styles directly from MongoDB Atlas");
+    assert.equal(catJson.styles.length, SEED_STYLES.length);
+    console.log(`  PASS [2] GET /api/catalogue returns ${SEED_STYLES.length} seeded styles directly from MongoDB Atlas`);
 
     // 3. Registration, Duplicate Email Rejection, Invalid Password Rejection
     const regA = await fetch(`${BASE}/api/auth/register`, {

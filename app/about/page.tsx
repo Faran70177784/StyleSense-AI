@@ -24,7 +24,7 @@ export default function AboutPage() {
             </div>
           </div>
 
-          <div className="mt-8 space-y-6 text-sm leading-relaxed text-[#77766F]">
+          <div className="mt-8 space-y-6 text-sm leading-relaxed text-[#5F5E57]">
             <section>
               <h2 className="font-display text-2xl font-semibold text-[#20211F]">
                 What StyleSense AI Does
@@ -83,7 +83,7 @@ export default function AboutPage() {
                 <AlertTriangle className="h-4 w-4 text-[#9A6B25]" />
                 <h2 className="text-sm font-semibold text-[#20211F]">Honest Limitations</h2>
               </div>
-              <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-xs text-[#77766F]">
+              <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-xs text-[#5F5E57]">
                 <li>
                   2D photographs cannot reliably measure cowlicks, crown swirls, hair porosity, or
                   unshaven beard growth density—uncertain traits stay &ldquo;unknown&rdquo; until you

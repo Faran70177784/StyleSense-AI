@@ -33,7 +33,7 @@ export default function TermsPage() {
             commercial operations.
           </div>
 
-          <div className="mt-7 space-y-6 text-sm leading-relaxed text-[#77766F]">
+          <div className="mt-7 space-y-6 text-sm leading-relaxed text-[#5F5E57]">
             <section>
               <h2 className="font-display text-2xl font-semibold text-[#20211F]">
                 1. Grooming Guidance Only

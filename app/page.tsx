@@ -95,10 +95,10 @@ export default function LandingPage() {
 
             <h1 className="font-display mt-6 text-4xl font-semibold tracking-tight text-[#20211F] sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
               Your Best Look Starts With{" "}
-              <span className="italic text-[#737A66]">Understanding Your Face.</span>
+              <span className="italic text-[#565C4B]">Understanding Your Face.</span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#77766F] sm:text-lg">
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#5F5E57] sm:text-lg">
               Discover hairstyles, beard styles, and grooming recommendations shaped around your
               facial proportions, confirmed hair characteristics, and lifestyle.
             </p>
@@ -120,7 +120,7 @@ export default function LandingPage() {
               </Link>
             </div>
 
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-[#77766F]">
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-[#5F5E57]">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-[#737A66]" />
                 On-Device 478 Facial Landmarks
@@ -154,14 +154,14 @@ export default function LandingPage() {
               <div className="space-y-4 p-5">
                 <div className="flex items-center justify-between rounded-xl border border-[#E7E3DA] bg-[#F7F5F0] p-3.5">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#77766F]">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5F5E57]">
                       Illustrative Profile
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-[#20211F]">
                       Oval Estimate · Wavy (Confirmed)
                     </p>
                   </div>
-                  <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-[#737A66] ring-1 ring-[#E7E3DA]">
+                  <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-[#565C4B] ring-1 ring-[#E7E3DA]">
                     Sample Match
                   </span>
                 </div>
@@ -170,7 +170,7 @@ export default function LandingPage() {
                   <h2 className="font-display text-2xl font-semibold text-[#20211F]">
                     Textured Crop with Mid Fade
                   </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#77766F]">
+                  <p className="mt-1 text-xs leading-relaxed text-[#5F5E57]">
                     Balanced proportions pair cleanly with point-cut texture on top and a neat mid
                     taper aligned to a low-maintenance routine.
                   </p>
@@ -179,23 +179,23 @@ export default function LandingPage() {
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <div className="rounded-xl border border-[#E7E3DA] p-3">
                     <p className="font-semibold text-[#20211F]">Top Length</p>
-                    <p className="mt-0.5 text-[#77766F]">1.5–2.5 in, point-cut</p>
+                    <p className="mt-0.5 text-[#5F5E57]">1.5–2.5 in, point-cut</p>
                   </div>
                   <div className="rounded-xl border border-[#E7E3DA] p-3">
                     <p className="font-semibold text-[#20211F]">Sides &amp; Fade</p>
-                    <p className="mt-0.5 text-[#77766F]">Mid fade (#0 to #2)</p>
+                    <p className="mt-0.5 text-[#5F5E57]">Mid fade (#0 to #2)</p>
                   </div>
                   <div className="rounded-xl border border-[#E7E3DA] p-3">
                     <p className="font-semibold text-[#20211F]">Beard Pairing</p>
-                    <p className="mt-0.5 text-[#77766F]">Heavy Stubble (3–5 mm)</p>
+                    <p className="mt-0.5 text-[#5F5E57]">Heavy Stubble (3–5 mm)</p>
                   </div>
                   <div className="rounded-xl border border-[#E7E3DA] p-3">
                     <p className="font-semibold text-[#20211F]">Daily Upkeep</p>
-                    <p className="mt-0.5 text-[#77766F]">Low · Matte clay</p>
+                    <p className="mt-0.5 text-[#5F5E57]">Low · Matte clay</p>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-[#77766F]">
+                <p className="text-[11px] text-[#5F5E57]">
                   Sample illustration only—never represents a real user&apos;s analysis. Guidance
                   only, not a guaranteed outcome.
                 </p>
@@ -209,13 +209,13 @@ export default function LandingPage() {
       <section className="border-t border-[#E7E3DA] bg-white py-16 lg:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#B69A70]">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7A6136]">
               How It Works
             </p>
             <h2 className="font-display mt-2 text-3xl font-semibold text-[#20211F] sm:text-4xl">
               Five transparent steps from portrait to salon chair
             </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-[#77766F]">
+            <p className="mt-2.5 text-sm leading-relaxed text-[#5F5E57]">
               Every stage keeps you in control—review geometric estimates, supply uncertain hair
               traits manually, and inspect why each style was ranked.
             </p>
@@ -231,10 +231,10 @@ export default function LandingPage() {
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#242521] text-[#B69A70]">
                     <Icon className="h-4 w-4" />
                   </div>
-                  <span className="font-display text-lg font-semibold text-[#B69A70]">{step}</span>
+                  <span className="font-display text-lg font-semibold text-[#7A6136]">{step}</span>
                 </div>
                 <h3 className="mt-4 text-sm font-semibold text-[#20211F]">{title}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#77766F]">{detail}</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#5F5E57]">{detail}</p>
               </div>
             ))}
           </div>
@@ -245,7 +245,7 @@ export default function LandingPage() {
       <section id="capabilities" className="border-t border-[#E7E3DA] bg-[#F7F5F0] py-16 lg:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#B69A70]">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7A6136]">
               Editorial Grooming Platform
             </p>
             <h2 className="font-display mt-2 text-3xl font-semibold text-[#20211F] sm:text-4xl">
@@ -261,7 +261,7 @@ export default function LandingPage() {
               <h3 className="font-display mt-5 text-2xl font-semibold text-[#20211F]">
                 Hairstyle Discovery
               </h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-[#77766F]">
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-[#5F5E57]">
                 Curated men&apos;s and women&apos;s cuts across short, medium, and long silhouettes—from
                 Textured Crops and Classic Side Parts to Soft Layered Lobs, Curtain Bangs, and
                 Defined Curly Shags.
@@ -281,7 +281,7 @@ export default function LandingPage() {
               <h3 className="font-display mt-5 text-2xl font-semibold text-[#20211F]">
                 Beard &amp; Grooming
               </h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-[#77766F]">
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-[#5F5E57]">
                 Eleven beard styles spanning Clean Shave and Light Stubble to Short Boxed, Circle,
                 Van Dyke, Balbo, Extended Goatee, and Full Groomed Beards—with maintenance intervals
                 and haircut pairings.
@@ -301,7 +301,7 @@ export default function LandingPage() {
               <h3 className="font-display mt-5 text-2xl font-semibold text-[#20211F]">
                 Barber Reference Card
               </h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-[#77766F]">
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-[#5F5E57]">
                 Eliminate miscommunication at the chair. Every saved recommendation compiles exact
                 guard numbers, fade transitions, neckline instructions, and styling steps into a
                 print-ready consultation sheet.
@@ -329,7 +329,7 @@ export default function LandingPage() {
               <h2 className="font-display mt-3 text-3xl font-semibold text-[#20211F] sm:text-4xl">
                 Built with explicit consent and strict personal data boundaries.
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#77766F]">
+              <p className="mt-3 text-sm leading-relaxed text-[#5F5E57]">
                 Uploaded portraits are personal data. All optional permissions start unchecked, EXIF
                 metadata is stripped before transmission, and you can withdraw consent or erase your
                 account anytime.
@@ -370,7 +370,7 @@ export default function LandingPage() {
                     <ShieldCheck className="h-4 w-4 text-[#737A66]" />
                     <h3 className="text-sm font-semibold text-[#20211F]">{card.title}</h3>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#77766F]">{card.desc}</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#5F5E57]">{card.desc}</p>
                 </div>
               ))}
             </div>
@@ -395,7 +395,7 @@ export default function LandingPage() {
                 className="rounded-2xl border border-[#E7E3DA] bg-white p-5 sm:p-6"
               >
                 <h3 className="text-sm font-semibold text-[#20211F]">{item.q}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#77766F]">{item.a}</p>
+                <p className="mt-2 text-sm leading-relaxed text-[#5F5E57]">{item.a}</p>
               </div>
             ))}
           </div>
@@ -411,7 +411,7 @@ export default function LandingPage() {
           <h2 className="font-display mt-2 text-3xl font-semibold text-[#20211F] sm:text-4xl">
             Walk into your next appointment with complete clarity.
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-[#77766F]">
+          <p className="mx-auto mt-3 max-w-xl text-sm text-[#5F5E57]">
             Explore curated hairstyles and beard pairings openly, or create an account to save
             analyses, colour previews, and Barber Reference Cards.
           </p>

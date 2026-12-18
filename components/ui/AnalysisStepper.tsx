@@ -40,7 +40,7 @@ export function AnalysisStepper({ currentStep, sessionId }: AnalysisStepperProps
                   ? "bg-[#737A66] text-white"
                   : isCurrent
                     ? "bg-[#242521] text-[#B69A70] ring-2 ring-[#B69A70]/35"
-                    : "border border-[#E7E3DA] bg-[#F7F5F0] text-[#77766F]"
+                    : "border border-[#E7E3DA] bg-[#F7F5F0] text-[#5F5E57]"
               }`}
             >
               {isDone ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : s.step}
@@ -51,12 +51,12 @@ export function AnalysisStepper({ currentStep, sessionId }: AnalysisStepperProps
             <span className="min-w-0">
               <span
                 className={`block truncate text-xs font-semibold ${
-                  isCurrent ? "text-[#20211F]" : isDone ? "text-[#737A66]" : "text-[#77766F]"
+                  isCurrent ? "text-[#20211F]" : isDone ? "text-[#737A66]" : "text-[#5F5E57]"
                 }`}
               >
                 {s.title}
               </span>
-              <span className="block truncate text-[11px] text-[#77766F]">{s.sub}</span>
+              <span className="block truncate text-[11px] text-[#5F5E57]">{s.sub}</span>
             </span>
           );
 

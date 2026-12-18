@@ -51,14 +51,14 @@ function LoginForm() {
           <Sparkles className="h-5 w-5" aria-hidden="true" />
         </div>
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#77766F]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5F5E57]">
             Client Consultation Portal
           </p>
           <h1 className="font-display text-2xl font-semibold text-[#20211F]">Welcome back</h1>
         </div>
       </div>
 
-      <p className="mt-3 text-sm text-[#77766F]">
+      <p className="mt-3 text-sm text-[#5F5E57]">
         Log in to access your saved styles, analysis history, and Barber Reference Cards.
       </p>
 
@@ -76,7 +76,7 @@ function LoginForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#20211F] placeholder:text-[#77766F]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3.5 py-2.5 text-sm text-[#20211F] placeholder:text-[#5F5E57]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
           />
         </div>
 
@@ -94,13 +94,13 @@ function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] py-2.5 pl-3.5 pr-11 text-sm text-[#20211F] placeholder:text-[#77766F]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] py-2.5 pl-3.5 pr-11 text-sm text-[#20211F] placeholder:text-[#5F5E57]/60 focus:border-[#737A66] focus:bg-white focus:outline-none"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#77766F] transition-colors hover:bg-[#F7F5F0] hover:text-[#20211F]"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5F5E57] transition-colors hover:bg-[#F7F5F0] hover:text-[#20211F]"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -126,12 +126,12 @@ function LoginForm() {
         </button>
       </form>
 
-      <div className="mt-6 flex items-center gap-2 rounded-xl border border-[#E7E3DA] bg-[#F7F5F0]/70 px-3.5 py-2.5 text-xs text-[#77766F]">
+      <div className="mt-6 flex items-center gap-2 rounded-xl border border-[#E7E3DA] bg-[#F7F5F0]/70 px-3.5 py-2.5 text-xs text-[#5F5E57]">
         <ShieldCheck className="h-4 w-4 shrink-0 text-[#737A66]" aria-hidden="true" />
         <span>Portraits are analyzed privately in-browser unless you explicitly opt in to save.</span>
       </div>
 
-      <p className="mt-5 text-center text-xs text-[#77766F]">
+      <p className="mt-5 text-center text-xs text-[#5F5E57]">
         New to StyleSense AI?{" "}
         <Link href="/register" className="font-semibold text-[#20211F] underline decoration-[#B69A70] underline-offset-4 hover:text-[#737A66]">
           Create an account
@@ -149,14 +149,14 @@ export default function LoginPage() {
         <div className="mx-auto w-full max-w-md">
           <Link
             href="/"
-            className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#77766F] transition-colors hover:text-[#20211F]"
+            className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#5F5E57] transition-colors hover:text-[#20211F]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back to Home
           </Link>
           <Suspense
             fallback={
-              <div className="rounded-3xl border border-[#E7E3DA] bg-white p-8 text-center text-sm text-[#77766F]">
+              <div className="rounded-3xl border border-[#E7E3DA] bg-white p-8 text-center text-sm text-[#5F5E57]">
                 Loading sign-in...
               </div>
             }

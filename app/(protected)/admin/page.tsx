@@ -77,7 +77,7 @@ export default function AdminPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-[#77766F]">
+      <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-[#5F5E57]">
         <Loader2 className="h-5 w-5 animate-spin text-[#737A66]" aria-hidden="true" />
         Verifying administrator access...
       </div>
@@ -91,7 +91,7 @@ export default function AdminPage() {
         <h1 className="font-display mt-3 text-2xl font-semibold text-[#20211F]">
           Administrator Access Required
         </h1>
-        <p className="mt-2 text-xs leading-relaxed text-[#77766F]">
+        <p className="mt-2 text-xs leading-relaxed text-[#5F5E57]">
           Your account does not have the server-side <code>admin</code> role. Role assignment is
           enforced strictly in the database and cannot be elevated from the browser.
         </p>
@@ -102,13 +102,13 @@ export default function AdminPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#77766F]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5F5E57]">
           System Administration
         </p>
         <h1 className="font-display mt-1 text-3xl font-semibold text-[#20211F]">
           Administrator Console
         </h1>
-        <p className="mt-1 text-xs text-[#77766F]">
+        <p className="mt-1 text-xs text-[#5F5E57]">
           Protected by server-side role verification (<code>role === &quot;admin&quot;</code>).
         </p>
       </div>
@@ -134,7 +134,7 @@ export default function AdminPage() {
             <div key={s._id} className="flex items-center justify-between py-3">
               <div>
                 <p className="font-semibold text-[#20211F]">{s.name}</p>
-                <p className="text-[#77766F]">
+                <p className="text-[#5F5E57]">
                   {s.slug} · {s.category} · {s.maintenanceLevel} upkeep
                 </p>
               </div>
@@ -160,7 +160,7 @@ export default function AdminPage() {
             </h2>
           </div>
           {messages.length === 0 ? (
-            <p className="mt-3 text-xs text-[#77766F]">No contact submissions yet.</p>
+            <p className="mt-3 text-xs text-[#5F5E57]">No contact submissions yet.</p>
           ) : (
             <div className="mt-3 space-y-3 text-xs">
               {messages.map((m) => (
@@ -169,7 +169,7 @@ export default function AdminPage() {
                   className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3.5"
                 >
                   <p className="font-semibold text-[#20211F]">{m.subject}</p>
-                  <p className="text-[#77766F]">
+                  <p className="text-[#5F5E57]">
                     {m.name} ({m.email})
                   </p>
                   <p className="mt-1.5 text-[#20211F]">{m.message}</p>
@@ -184,7 +184,7 @@ export default function AdminPage() {
             User Accuracy Feedback ({feedback.length})
           </h2>
           {feedback.length === 0 ? (
-            <p className="mt-3 text-xs text-[#77766F]">No feedback submitted yet.</p>
+            <p className="mt-3 text-xs text-[#5F5E57]">No feedback submitted yet.</p>
           ) : (
             <div className="mt-3 space-y-3 text-xs">
               {feedback.map((f) => (
@@ -195,7 +195,7 @@ export default function AdminPage() {
                   <p className="font-semibold text-[#20211F]">
                     {f.targetType} · {f.wasAccurate ? "Helpful" : "Needs adjustment"}
                   </p>
-                  {f.comment && <p className="mt-1 text-[#77766F]">{f.comment}</p>}
+                  {f.comment && <p className="mt-1 text-[#5F5E57]">{f.comment}</p>}
                 </div>
               ))}
             </div>

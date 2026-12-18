@@ -24,13 +24,13 @@ export default function PrivacyPage() {
             </div>
           </div>
 
-          <p className="mt-4 text-sm leading-relaxed text-[#77766F]">
+          <p className="mt-4 text-sm leading-relaxed text-[#5F5E57]">
             Uploaded photographs are personal data. StyleSense AI is engineered with explicit,
             opt-in granular consent, browser-side computer vision, strict per-user isolation, and
             clear deletion controls.
           </p>
 
-          <div className="mt-7 space-y-6 text-sm leading-relaxed text-[#77766F]">
+          <div className="mt-7 space-y-6 text-sm leading-relaxed text-[#5F5E57]">
             <section>
               <h2 className="font-display text-2xl font-semibold text-[#20211F]">
                 1. Separate, Opt-In Granular Consent

@@ -154,7 +154,7 @@ export default function AnalysisReviewPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center gap-2 text-sm text-[#77766F]">
+      <div className="flex min-h-[50vh] items-center justify-center gap-2 text-sm text-[#5F5E57]">
         <Loader2 className="h-5 w-5 animate-spin text-[#737A66]" aria-hidden="true" />
         Loading face &amp; hair analysis...
       </div>
@@ -183,7 +183,7 @@ export default function AnalysisReviewPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/analyze"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#77766F] hover:text-[#20211F]"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5F5E57] hover:text-[#20211F]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Upload Another Photo
@@ -205,7 +205,7 @@ export default function AnalysisReviewPage() {
                 className="w-full rounded-2xl object-cover"
               />
             ) : (
-              <div className="flex h-56 flex-col items-center justify-center rounded-2xl bg-[#F7F5F0] p-5 text-center text-xs text-[#77766F]">
+              <div className="flex h-56 flex-col items-center justify-center rounded-2xl bg-[#F7F5F0] p-5 text-center text-xs text-[#5F5E57]">
                 <p className="font-semibold text-[#20211F]">Ephemeral Analysis (Photo Not Stored)</p>
                 <p className="mt-1.5 leading-relaxed">
                   Storage consent was not enabled, so your portrait remained local to your browser
@@ -255,7 +255,7 @@ export default function AnalysisReviewPage() {
                     {face.estimatedFaceShape}
                   </p>
                   {face.secondaryFaceShape && (
-                    <p className="text-xs text-[#77766F]">
+                    <p className="text-xs text-[#5F5E57]">
                       Secondary similarity:{" "}
                       <span className="font-semibold capitalize text-[#20211F]">
                         {face.secondaryFaceShape}
@@ -266,32 +266,32 @@ export default function AnalysisReviewPage() {
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                   <div className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
-                    <p className="text-[#77766F]">Length / Width Ratio</p>
+                    <p className="text-[#5F5E57]">Length / Width Ratio</p>
                     <p className="mt-0.5 text-base font-semibold text-[#20211F]">
                       {face.ratios.lengthToWidth}
                     </p>
                   </div>
                   <div className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
-                    <p className="text-[#77766F]">Forehead / Jaw Ratio</p>
+                    <p className="text-[#5F5E57]">Forehead / Jaw Ratio</p>
                     <p className="mt-0.5 text-base font-semibold text-[#20211F]">
                       {face.ratios.foreheadToJaw}
                     </p>
                   </div>
                   <div className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
-                    <p className="text-[#77766F]">Cheekbone / Jaw Ratio</p>
+                    <p className="text-[#5F5E57]">Cheekbone / Jaw Ratio</p>
                     <p className="mt-0.5 text-base font-semibold text-[#20211F]">
                       {face.ratios.cheekboneToJaw}
                     </p>
                   </div>
                   <div className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
-                    <p className="text-[#77766F]">Chin Taper Angle</p>
+                    <p className="text-[#5F5E57]">Chin Taper Angle</p>
                     <p className="mt-0.5 text-base font-semibold text-[#20211F]">
                       {face.ratios.chinAngleDeg}°
                     </p>
                   </div>
                 </div>
 
-                <p className="mt-4 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#77766F]">
+                <p className="mt-4 flex items-start gap-1.5 text-[11px] leading-relaxed text-[#5F5E57]">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Geometric landmark ratios provide a structured estimate, not a universal label.
                   Hairlines, beards, and camera angles can shift proportions — confirm or adjust
@@ -299,7 +299,7 @@ export default function AnalysisReviewPage() {
                 </p>
               </>
             ) : (
-              <p className="mt-3 text-xs text-[#77766F]">
+              <p className="mt-3 text-xs text-[#5F5E57]">
                 No face analysis record found for this session.
               </p>
             )}
@@ -349,7 +349,7 @@ export default function AnalysisReviewPage() {
             <h2 className="font-display text-xl font-semibold text-[#20211F]">
               Confirm or Adjust Face, Hair &amp; Beard Profile
             </h2>
-            <p className="text-xs text-[#77766F]">
+            <p className="text-xs text-[#5F5E57]">
               User-provided hair &amp; beard traits — never inferred from mask coverage or preferences.
             </p>
           </div>
@@ -470,7 +470,7 @@ export default function AnalysisReviewPage() {
                     : "unknown"
               }
               onChange={(e) => setBeardLength(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm capitalize text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none disabled:bg-[#F7F5F0] disabled:text-[#77766F]"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-sm capitalize text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none disabled:bg-[#F7F5F0] disabled:text-[#5F5E57]"
             >
               <option value="unknown">Not specified</option>
               <option value="none">None</option>

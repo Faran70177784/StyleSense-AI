@@ -269,13 +269,13 @@ export default function AnalyzeUploadPage() {
       <AnalysisStepper currentStep={1} />
 
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#77766F]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5F5E57]">
           Guided Consultation
         </p>
         <h1 className="font-display mt-1 text-3xl font-semibold text-[#20211F]">
           Face, Hair &amp; Beard Proportion Analysis
         </h1>
-        <p className="mt-1 text-sm text-[#77766F]">
+        <p className="mt-1 text-sm text-[#5F5E57]">
           Upload or capture a clear, front-facing photo. MediaPipe runs locally in your browser to
           extract 478 facial landmarks and hair coverage before server-side ratio scoring.
         </p>
@@ -305,7 +305,7 @@ export default function AnalyzeUploadPage() {
               <CheckCircle2 className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
               {item.title}
             </div>
-            <p className="mt-1 leading-relaxed text-[#77766F]">{item.detail}</p>
+            <p className="mt-1 leading-relaxed text-[#5F5E57]">{item.detail}</p>
           </div>
         ))}
       </div>
@@ -402,7 +402,7 @@ export default function AnalyzeUploadPage() {
                   <p className="mt-3 text-sm font-semibold text-[#20211F]">
                     Click to select a front-facing photo
                   </p>
-                  <p className="mt-1 text-xs text-[#77766F]">
+                  <p className="mt-1 text-xs text-[#5F5E57]">
                     JPG, PNG, or WebP · Min 256×256 px · Max 4 MB
                   </p>
                 </>
@@ -427,7 +427,7 @@ export default function AnalyzeUploadPage() {
 
         {/* 4-Part Granular Consent */}
         <fieldset className="space-y-3 rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-5 text-xs text-[#20211F]">
-          <legend className="px-1.5 text-xs font-semibold uppercase tracking-wide text-[#77766F]">
+          <legend className="px-1.5 text-xs font-semibold uppercase tracking-wide text-[#5F5E57]">
             Photo Privacy &amp; Granular Consent
           </legend>
 
@@ -457,7 +457,7 @@ export default function AnalyzeUploadPage() {
               onChange={(e) => setConsentStore(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-[#E7E3DA] accent-[#242521]"
             />
-            <span className="leading-relaxed text-[#77766F]">
+            <span className="leading-relaxed text-[#5F5E57]">
               <strong className="text-[#20211F]">(Optional)</strong> Store my resized, EXIF-stripped
               photo in History so I can revisit it and use Virtual Try-On later.
             </span>
@@ -470,7 +470,7 @@ export default function AnalyzeUploadPage() {
               onChange={(e) => setConsentExternalPreview(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-[#E7E3DA] accent-[#242521]"
             />
-            <span className="leading-relaxed text-[#77766F]">
+            <span className="leading-relaxed text-[#5F5E57]">
               <strong className="text-[#20211F]">(Optional)</strong> Allow sending a resized
               portrait to an experimental external generative preview provider if I explicitly click
               Generate later.
@@ -484,7 +484,7 @@ export default function AnalyzeUploadPage() {
               onChange={(e) => setConsentAcademic(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-[#E7E3DA] accent-[#242521]"
             />
-            <span className="leading-relaxed text-[#77766F]">
+            <span className="leading-relaxed text-[#5F5E57]">
               <strong className="text-[#20211F]">(Optional)</strong> Allow anonymized academic
               evaluation of this session (disabled by default; never required).
             </span>

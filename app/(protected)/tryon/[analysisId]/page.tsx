@@ -1133,7 +1133,7 @@ export default function VirtualTryOnPage() {
                       value={customNotes}
                       onChange={(e) => setCustomNotes(e.target.value)}
                       placeholder="e.g. keep temples tapered"
-                      className="mt-1 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-2.5 py-2 text-xs text-[#20211F] placeholder:text-[#8E8C84]"
+                      className="mt-1 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-2.5 py-2 text-xs text-[#20211F] placeholder:text-[#5F5E57]"
                     />
                   </div>
                 </div>

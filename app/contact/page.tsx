@@ -59,7 +59,7 @@ export default function ContactPage() {
             </div>
           </div>
 
-          <p className="mt-3 text-xs leading-relaxed text-[#77766F]">
+          <p className="mt-3 text-xs leading-relaxed text-[#5F5E57]">
             Questions, privacy requests, or technical feedback about StyleSense AI. Submissions are
             validated and stored securely in MongoDB for review.
           </p>
@@ -73,7 +73,7 @@ export default function ContactPage() {
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#3E6B52]" />
                 <div>
                   <h2 className="text-sm font-semibold text-[#20211F]">Message Saved</h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#77766F]">
+                  <p className="mt-1 text-xs leading-relaxed text-[#5F5E57]">
                     Thank you for reaching out. Your inquiry has been recorded securely for review.
                   </p>
                   <button

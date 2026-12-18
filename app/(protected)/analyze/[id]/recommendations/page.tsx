@@ -151,7 +151,7 @@ export default function RecommendationsPage() {
         <div>
           <Link
             href={`/analyze/${sessionId}`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#77766F] hover:text-[#20211F]"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5F5E57] hover:text-[#20211F]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to Face &amp; Hair Profile
@@ -178,7 +178,7 @@ export default function RecommendationsPage() {
             className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
               category === "men_hair"
                 ? "bg-[#242521] text-[#F7F5F0]"
-                : "text-[#77766F] hover:bg-[#F7F5F0] hover:text-[#20211F]"
+                : "text-[#5F5E57] hover:bg-[#F7F5F0] hover:text-[#20211F]"
             }`}
           >
             Men&apos;s Hair &amp; Beard
@@ -189,7 +189,7 @@ export default function RecommendationsPage() {
             className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
               category === "women_hair"
                 ? "bg-[#242521] text-[#F7F5F0]"
-                : "text-[#77766F] hover:bg-[#F7F5F0] hover:text-[#20211F]"
+                : "text-[#5F5E57] hover:bg-[#F7F5F0] hover:text-[#20211F]"
             }`}
           >
             Women&apos;s Hairstyles
@@ -201,7 +201,7 @@ export default function RecommendationsPage() {
       {profileSummary && !loading && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E3DA] bg-white px-5 py-3.5 text-xs shadow-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold uppercase tracking-wide text-[#77766F]">
+            <span className="font-semibold uppercase tracking-wide text-[#5F5E57]">
               Confirmed Inputs:
             </span>
             <span className="rounded-full bg-[#242521] px-3 py-1 font-semibold capitalize text-[#B69A70]">
@@ -280,14 +280,14 @@ export default function RecommendationsPage() {
                         <span className="rounded-full bg-[#242521] px-3 py-0.5 text-[11px] font-semibold text-[#B69A70]">
                           #{item.rank} · {item.matchScore}% Match
                         </span>
-                        <span className="text-[11px] font-medium capitalize text-[#77766F]">
+                        <span className="text-[11px] font-medium capitalize text-[#5F5E57]">
                           {item.maintenanceLevel} upkeep
                         </span>
                       </div>
                       <h3 className="font-display mt-2 text-xl font-semibold text-[#20211F]">
                         {item.name}
                       </h3>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#77766F]">
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#5F5E57]">
                         {item.explanation}
                       </p>
                       {item.limitationsNote && (
@@ -301,7 +301,7 @@ export default function RecommendationsPage() {
                   {/* Transparent 5-Factor Breakdown */}
                   {item.scoreBreakdown && (
                     <div className="mx-5 mb-4 rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
-                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#77766F]">
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#5F5E57]">
                         Transparent Weighted Breakdown (100 pts)
                       </p>
                       <div className="grid grid-cols-5 gap-1.5 text-center text-[10px]">
@@ -313,7 +313,7 @@ export default function RecommendationsPage() {
                           { label: "Vibe", val: item.scoreBreakdown.vibeAndPairing, max: 10 },
                         ].map((f) => (
                           <div key={f.label} className="rounded-lg bg-white px-1 py-1.5 ring-1 ring-[#E7E3DA]/70">
-                            <span className="block text-[#77766F]">{f.label}</span>
+                            <span className="block text-[#5F5E57]">{f.label}</span>
                             <span className="font-semibold text-[#20211F]">
                               {f.val}/{f.max}
                             </span>
@@ -414,7 +414,7 @@ export default function RecommendationsPage() {
                     <h3 className="font-display mt-2.5 text-lg font-semibold text-[#20211F]">
                       {b.name}
                     </h3>
-                    <p className="mt-1 flex-1 text-xs leading-relaxed text-[#77766F]">
+                    <p className="mt-1 flex-1 text-xs leading-relaxed text-[#5F5E57]">
                       {b.explanation}
                     </p>
                     <div className="mt-4 flex gap-2 border-t border-[#E7E3DA] pt-3">
@@ -469,7 +469,7 @@ export default function RecommendationsPage() {
               <button
                 type="button"
                 onClick={() => setShowCompare(false)}
-                className="rounded-full p-1.5 text-[#77766F] hover:bg-[#F7F5F0] hover:text-[#20211F]"
+                className="rounded-full p-1.5 text-[#5F5E57] hover:bg-[#F7F5F0] hover:text-[#20211F]"
                 aria-label="Close comparison"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -485,21 +485,21 @@ export default function RecommendationsPage() {
                   <h3 className="font-display mt-1 text-lg font-semibold text-[#20211F]">
                     {item.name}
                   </h3>
-                  <p className="mt-1.5 leading-relaxed text-[#77766F]">{item.explanation}</p>
+                  <p className="mt-1.5 leading-relaxed text-[#5F5E57]">{item.explanation}</p>
                   <dl className="mt-3 space-y-2 border-t border-[#E7E3DA] pt-3">
                     <div>
                       <dt className="font-semibold text-[#20211F]">Maintenance</dt>
-                      <dd className="capitalize text-[#77766F]">{item.maintenanceLevel}</dd>
+                      <dd className="capitalize text-[#5F5E57]">{item.maintenanceLevel}</dd>
                     </div>
                     <div>
                       <dt className="font-semibold text-[#20211F]">Top Spec</dt>
-                      <dd className="text-[#77766F]">
+                      <dd className="text-[#5F5E57]">
                         {item.barberCard.topStyle} ({item.barberCard.topLength})
                       </dd>
                     </div>
                     <div>
                       <dt className="font-semibold text-[#20211F]">Sides &amp; Fade</dt>
-                      <dd className="text-[#77766F]">
+                      <dd className="text-[#5F5E57]">
                         {item.barberCard.sideStyle} · {item.barberCard.fadeType}
                       </dd>
                     </div>
