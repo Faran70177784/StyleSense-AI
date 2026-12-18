@@ -28,17 +28,26 @@ export default function HistoryPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [q, setQ] = useState("");
+  const [faceShapeFilter, setFaceShapeFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  async function loadHistory(targetPage: number, query: string) {
+  async function loadHistory(
+    targetPage: number,
+    query: string,
+    shape: string,
+    statusVal: string
+  ) {
     setLoading(true);
     setError("");
     try {
       const params = new URLSearchParams({ page: String(targetPage), limit: "10" });
       if (query.trim()) params.set("q", query.trim());
+      if (shape && shape !== "all") params.set("faceShape", shape);
+      if (statusVal && statusVal !== "all") params.set("status", statusVal);
 
       const res = await fetch(`/api/history?${params.toString()}`);
       const data = await res.json();
@@ -53,8 +62,8 @@ export default function HistoryPage() {
   }
 
   useEffect(() => {
-    loadHistory(page, q);
-  }, [page, q]);
+    loadHistory(page, q, faceShapeFilter, statusFilter);
+  }, [page, q, faceShapeFilter, statusFilter]);
 
   async function handleDelete(id: string) {
     setDeletingId(id);
@@ -73,42 +82,80 @@ export default function HistoryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#77766F]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5F5E57]">
             Session Archive
           </p>
           <h1 className="font-display mt-1 text-3xl font-semibold text-[#20211F]">
             Analysis History
           </h1>
-          <p className="mt-1 text-sm text-[#77766F]">
-            Revisit past sessions, submit recommendation feedback, or permanently delete stored photos.
+          <p className="mt-1 text-sm text-[#5F5E57]">
+            Search, filter by face shape or workflow status, submit feedback, or delete stored sessions.
           </p>
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#77766F]"
-            aria-hidden="true"
-          />
-          <input
-            id="history-search"
-            name="historySearch"
-            type="search"
-            aria-label="Search analysis history by shape or style"
-            value={q}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-full sm:w-52">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F5E57]"
+              aria-hidden="true"
+            />
+            <input
+              id="history-search"
+              name="historySearch"
+              type="search"
+              aria-label="Search analysis history by shape or style"
+              value={q}
+              onChange={(e) => {
+                setPage(1);
+                setQ(e.target.value);
+              }}
+              placeholder="Search style or shape..."
+              className="w-full rounded-full border border-[#E7E3DA] bg-white py-2 pl-10 pr-4 text-xs text-[#20211F] placeholder:text-[#5F5E57]/70 focus:border-[#737A66] focus:outline-none"
+            />
+          </div>
+
+          <select
+            id="history-shape-filter"
+            aria-label="Filter history by confirmed face shape"
+            value={faceShapeFilter}
             onChange={(e) => {
               setPage(1);
-              setQ(e.target.value);
+              setFaceShapeFilter(e.target.value);
             }}
-            placeholder="Search shape or style..."
-            className="w-full rounded-full border border-[#E7E3DA] bg-white py-2.5 pl-10 pr-4 text-sm text-[#20211F] placeholder:text-[#77766F]/60 focus:border-[#737A66] focus:outline-none"
-          />
+            className="rounded-full border border-[#E7E3DA] bg-white px-3.5 py-2 text-xs text-[#20211F] focus:border-[#737A66] focus:outline-none"
+          >
+            <option value="all">All Shapes</option>
+            <option value="oval">Oval</option>
+            <option value="round">Round</option>
+            <option value="square">Square</option>
+            <option value="oblong">Oblong</option>
+            <option value="heart">Heart</option>
+            <option value="diamond">Diamond</option>
+          </select>
+
+          <select
+            id="history-status-filter"
+            aria-label="Filter history by session status"
+            value={statusFilter}
+            onChange={(e) => {
+              setPage(1);
+              setStatusFilter(e.target.value);
+            }}
+            className="rounded-full border border-[#E7E3DA] bg-white px-3.5 py-2 text-xs text-[#20211F] focus:border-[#737A66] focus:outline-none"
+          >
+            <option value="all">All Statuses</option>
+            <option value="recommended">Recommended</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="hair_analyzed">Hair Profiled</option>
+            <option value="face_analyzed">Face Analyzed</option>
+          </select>
         </div>
       </div>
 
       {loading ? (
-        <div className="flex min-h-[35vh] items-center justify-center gap-2 text-sm text-[#77766F]">
+        <div className="flex min-h-[35vh] items-center justify-center gap-2 text-sm text-[#5F5E57]">
           <Loader2 className="h-5 w-5 animate-spin text-[#737A66]" aria-hidden="true" />
           Loading analysis history...
         </div>
@@ -118,10 +165,10 @@ export default function HistoryPage() {
         </div>
       ) : sessions.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-[#E7E3DA] bg-white p-10 text-center">
-          <History className="mx-auto h-8 w-8 text-[#77766F]" aria-hidden="true" />
-          <p className="mt-2 text-sm font-semibold text-[#20211F]">No analysis history found</p>
-          <p className="mt-1 text-xs text-[#77766F]">
-            Upload your first photograph to create a persistent styling analysis record.
+          <History className="mx-auto h-8 w-8 text-[#5F5E57]" aria-hidden="true" />
+          <p className="mt-2 text-sm font-semibold text-[#20211F]">No matching sessions found</p>
+          <p className="mt-1 text-xs text-[#5F5E57]">
+            Adjust your filters or upload a front-facing photo to create a new styling analysis record.
           </p>
           <Link
             href="/analyze"
@@ -150,7 +197,7 @@ export default function HistoryPage() {
                   ) : (
                     <div
                       title="Ephemeral session (photo not stored)"
-                      className="flex h-16 w-16 items-center justify-center rounded-xl bg-[#F7F5F0] text-[#77766F] ring-1 ring-[#E7E3DA]"
+                      className="flex h-16 w-16 items-center justify-center rounded-xl bg-[#F7F5F0] text-[#5F5E57] ring-1 ring-[#E7E3DA]"
                     >
                       <Camera className="h-6 w-6" aria-hidden="true" />
                     </div>
@@ -159,7 +206,7 @@ export default function HistoryPage() {
                     <p className="text-sm font-semibold text-[#20211F]">
                       {session.topStyleName || "Uploaded Photo Session"}
                     </p>
-                    <p className="mt-1 text-xs text-[#77766F]">
+                    <p className="mt-1 text-xs text-[#5F5E57]">
                       {formatDate(session.createdAt)} ·{" "}
                       <span className="font-medium capitalize text-[#20211F]">
                         {session.status.replace("_", " ")}
@@ -230,7 +277,7 @@ export default function HistoryPage() {
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Previous
               </button>
-              <span className="text-xs font-medium text-[#77766F]">
+              <span className="text-xs font-medium text-[#5F5E57]">
                 Page {page} of {totalPages}
               </span>
               <button

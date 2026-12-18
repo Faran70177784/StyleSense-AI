@@ -19,12 +19,16 @@ export async function GET(req: Request) {
     const limit = Math.min(25, Math.max(1, Number(searchParams.get("limit") ?? "10") || 10));
     const q = searchParams.get("q")?.trim() ?? "";
     const status = searchParams.get("status") ?? "";
+    const faceShape = searchParams.get("faceShape") ?? "";
 
     await connectDB();
 
     const filter: Record<string, unknown> = { userId: authUser.id };
     if (status && status !== "all") {
       filter.status = status;
+    }
+    if (faceShape && faceShape !== "all") {
+      filter.confirmedFaceShape = faceShape;
     }
     if (q) {
       filter.$or = [

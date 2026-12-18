@@ -66,12 +66,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const [sessionDoc, consentDoc, faceDoc, hairDoc, prefsDoc] = await Promise.all([
+    const [sessionDoc, consentDoc, faceDoc, hairDoc, prefsDoc, priorSessions] = await Promise.all([
       AnalysisSession.findOne({ _id: sessionId, userId: authUser.id }),
       getActiveSessionConsent(authUser.id, sessionId),
       FaceAnalysis.findOne({ sessionId, userId: authUser.id }).lean(),
       HairAnalysis.findOne({ sessionId, userId: authUser.id }).lean(),
       UserPreference.findOne({ userId: authUser.id }).lean(),
+      AnalysisSession.find({ userId: authUser.id, _id: { $ne: sessionId } })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .select("confirmedFaceShape topStyleName")
+        .lean(),
     ]);
 
     if (!sessionDoc) {
@@ -126,8 +131,19 @@ export async function POST(req: Request) {
       { limit: 4 }
     );
 
+    const historySummary = {
+      previousSessionCount: priorSessions.length,
+      recentFaceShapes: Array.from(
+        new Set(priorSessions.map((s) => s.confirmedFaceShape).filter((v): v is string => Boolean(v)))
+      ),
+      recentTopStyles: Array.from(
+        new Set(priorSessions.map((s) => s.topStyleName).filter((v): v is string => Boolean(v)))
+      ),
+    };
+
     const llmResult = await generateGroundedStyleExplanations({
       profile,
+      historySummary,
       candidates: ranked.map((r) => ({
         slug: r.style.slug,
         name: r.style.name,

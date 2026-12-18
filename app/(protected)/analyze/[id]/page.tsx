@@ -313,13 +313,25 @@ export default function AnalysisReviewPage() {
                 aria-hidden="true"
               />
               <div>
-                <p className="font-semibold">Please review &amp; confirm uncertain traits</p>
-                <p className="mt-0.5 leading-relaxed text-[#77766F]">
-                  {!hair
-                    ? "Server-side Gemini hair/beard analysis was not available for this photo (for example, GEMINI_API_KEY not configured or quota reached). Select your hair and beard traits manually below."
-                    : hair.aiEstimates.uncertaintyNote ||
-                      "Confidence is below 60% due to lighting, hair coverage, or angle. Adjust any trait below before generating recommendations."}
+                <p className="font-semibold">
+                  {faceLowConf
+                    ? "Low facial landmark confidence (< 60%) — retake recommended"
+                    : "Please review & confirm uncertain traits"}
                 </p>
+                <p className="mt-0.5 leading-relaxed text-[#5F5E57]">
+                  {!hair
+                    ? "On-device hair region analysis is recorded, and your manual trait confirmation ensures accurate ranking below."
+                    : hair.aiEstimates.uncertaintyNote ||
+                      "Confidence is below 60% due to lighting, hair coverage, or head angle. Retake a brighter front-facing portrait or review any trait below before generating recommendations."}
+                </p>
+                {faceLowConf && (
+                  <Link
+                    href="/analyze"
+                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#242521] px-4 py-1.5 text-[11px] font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
+                  >
+                    Retake or Upload a Clearer Photo
+                  </Link>
+                )}
               </div>
             </div>
           )}

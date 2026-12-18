@@ -1,9 +1,11 @@
 /**
  * Versioned AI system prompts for StyleSense AI.
- * Treated as source code so prompt changes are auditable for Stage 8 evaluation (v1 vs v2).
+ * Kept in a dedicated module so prompt contracts, token caps, and evaluation
+ * versions (v1.0 -> v1.1) remain explicit and auditable.
  */
 
 export const HAIR_BEARD_PROMPT_VERSION = "hair-beard-v1.0";
+export const HAIR_BEARD_MAX_TOKENS = 450;
 
 export const HAIR_BEARD_ANALYSIS_PROMPT = `You are a computer-vision grooming analyst for StyleSense AI.
 Task: Inspect the provided portrait photograph and estimate ONLY visible hair and facial hair characteristics.
@@ -26,17 +28,19 @@ Strict Rules:
   "uncertaintyNote": "optional brief note if confidence < 0.75"
 }`;
 
-export const EXPLANATION_PROMPT_VERSION = "rec-explain-v1.0";
+export const EXPLANATION_PROMPT_VERSION = "rec-explain-v1.1";
+export const EXPLANATION_MAX_TOKENS = 650;
 
 export const RECOMMENDATION_EXPLANATION_PROMPT = `You are a professional personal grooming advisor for StyleSense AI.
-Task: Write concise, helpful, plain-language explanations for ONLY the pre-ranked catalogue styles provided in the input JSON.
+Task: Write concise, practical, plain-language explanations for ONLY the pre-ranked catalogue styles provided in the input JSON.
 
 Strict Rules:
 1. NEVER invent, rename, or suggest any hairstyle or beard style that is NOT in the provided candidate list.
 2. Reference ONLY the exact "slug" keys provided in the input.
 3. Explain WHY each style fits the user's confirmed face shape, hair texture, density, and maintenance preference in 1–2 practical sentences.
-4. Keep tone encouraging, practical, and honest about any length/density trade-offs.
-5. Respond with ONLY valid JSON in this exact shape:
+4. When "historySummary" shows prior analyses or previously top-matched styles, briefly note continuity or complementary contrast without inventing missing traits.
+5. Keep tone encouraging, honest about length/density trade-offs, and concise.
+6. Respond with ONLY valid JSON in this exact shape (no markdown fences, no trailing commentary):
 {
   "explanations": [
     {

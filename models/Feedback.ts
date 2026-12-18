@@ -25,6 +25,7 @@ const FeedbackSchema = new Schema<IFeedback>(
 );
 
 FeedbackSchema.index({ userId: 1, sessionId: 1, targetType: 1 });
+FeedbackSchema.index({ userId: 1, createdAt: -1 });
 
 export const Feedback: Model<IFeedback> =
   (mongoose.models.Feedback as Model<IFeedback>) ||

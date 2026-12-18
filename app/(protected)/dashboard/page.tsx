@@ -8,11 +8,15 @@ import {
   Bookmark,
   Camera,
   ClipboardList,
+  Edit2,
   History,
   Scissors,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { AnalyticsCharts, type DashboardStatsPayload } from "@/components/dashboard/AnalyticsCharts";
+import { BarberCardModal, type BarberCardStyle } from "@/components/ui/BarberCardModal";
+import { EditBarberCardModal, type EditableBarberCard } from "@/components/ui/EditBarberCardModal";
 import { formatDate } from "@/lib/utils";
 
 interface HistorySession {
@@ -21,16 +25,6 @@ interface HistorySession {
   status: string;
   confirmedFaceShape: string | null;
   topStyleName: string | null;
-  createdAt: string;
-}
-
-interface SavedBarberCard {
-  _id: string;
-  hairstyleName: string;
-  beardStyleName?: string;
-  faceShapeEstimate?: string;
-  topLength: string;
-  sideStyle: string;
   createdAt: string;
 }
 
@@ -57,41 +51,47 @@ interface DashboardData {
     favouriteTryOnsCount: number;
     mostFrequentFaceShape: string | null;
   };
+  analytics: DashboardStatsPayload | null;
   sessions: HistorySession[];
-  barberCards: SavedBarberCard[];
+  barberCards: EditableBarberCard[];
 }
 
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [viewingCard, setViewingCard] = useState<BarberCardStyle | null>(null);
+  const [editingCard, setEditingCard] = useState<EditableBarberCard | null>(null);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
-        const [profileRes, historyRes, cardsRes] = await Promise.all([
+        const [profileRes, historyRes, cardsRes, statsRes] = await Promise.all([
           fetch("/api/profile"),
           fetch("/api/history?page=1&limit=5"),
           fetch("/api/barber-cards"),
+          fetch("/api/stats"),
         ]);
 
         if (!profileRes.ok || !historyRes.ok) {
           throw new Error("Could not load dashboard data.");
         }
 
-        const [profileJson, historyJson, cardsJson] = await Promise.all([
+        const [profileJson, historyJson, cardsJson, statsJson] = await Promise.all([
           profileRes.json(),
           historyRes.json(),
           cardsRes.ok ? cardsRes.json() : Promise.resolve({ cards: [] }),
+          statsRes.ok ? statsRes.json() : Promise.resolve(null),
         ]);
 
         if (active) {
           setData({
             profile: profileJson.profile,
             stats: historyJson.stats,
+            analytics: statsJson,
             sessions: historyJson.sessions,
-            barberCards: Array.isArray(cardsJson.cards) ? cardsJson.cards.slice(0, 3) : [],
+            barberCards: Array.isArray(cardsJson.cards) ? cardsJson.cards.slice(0, 4) : [],
           });
         }
       } catch (err) {
@@ -120,11 +120,11 @@ export default function DashboardPage() {
             />
           ))}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, idx) => (
+        <div className="grid gap-5 lg:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-20 animate-pulse rounded-2xl border border-[#E7E3DA] bg-white"
+              className="h-44 animate-pulse rounded-2xl border border-[#E7E3DA] bg-white"
             />
           ))}
         </div>
@@ -218,7 +218,7 @@ export default function DashboardPage() {
             sub: "Hair colour & try-ons",
           },
           {
-            label: "Latest Profile Shape",
+            label: "Top Face Profile",
             value: data.stats.mostFrequentFaceShape
               ? data.stats.mostFrequentFaceShape.toUpperCase()
               : "—",
@@ -231,14 +231,17 @@ export default function DashboardPage() {
             className="rounded-2xl border border-[#E7E3DA] bg-white p-5 shadow-xs"
           >
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-[#77766F]">{label}</p>
+              <p className="text-xs font-medium text-[#5F5E57]">{label}</p>
               <Icon className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
             </div>
             <p className="font-display mt-2 text-3xl font-semibold text-[#20211F]">{value}</p>
-            <p className="mt-1 text-[11px] text-[#77766F]">{sub}</p>
+            <p className="mt-1 text-[11px] text-[#5F5E57]">{sub}</p>
           </div>
         ))}
       </div>
+
+      {/* Interactive SVG Analytics Charts */}
+      <AnalyticsCharts stats={data.analytics} />
 
       {/* Quick Actions */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -248,9 +251,9 @@ export default function DashboardPage() {
         >
           <div>
             <p className="text-sm font-semibold text-[#20211F]">Hairstyle Catalogue</p>
-            <p className="text-xs text-[#77766F]">Explore men&apos;s &amp; women&apos;s cuts</p>
+            <p className="text-xs text-[#5F5E57]">Explore men&apos;s &amp; women&apos;s cuts</p>
           </div>
-          <ArrowRight className="h-4 w-4 text-[#77766F] transition-transform group-hover:translate-x-0.5 group-hover:text-[#20211F]" />
+          <ArrowRight className="h-4 w-4 text-[#5F5E57] transition-transform group-hover:translate-x-0.5 group-hover:text-[#20211F]" />
         </Link>
         <Link
           href="/catalogue/beards"
@@ -258,9 +261,9 @@ export default function DashboardPage() {
         >
           <div>
             <p className="text-sm font-semibold text-[#20211F]">Beard Catalogue</p>
-            <p className="text-xs text-[#77766F]">Compare stubble, boxed &amp; full beards</p>
+            <p className="text-xs text-[#5F5E57]">Compare stubble, boxed &amp; full beards</p>
           </div>
-          <ArrowRight className="h-4 w-4 text-[#77766F] transition-transform group-hover:translate-x-0.5 group-hover:text-[#20211F]" />
+          <ArrowRight className="h-4 w-4 text-[#5F5E57] transition-transform group-hover:translate-x-0.5 group-hover:text-[#20211F]" />
         </Link>
         <Link
           href="/settings"
@@ -268,12 +271,12 @@ export default function DashboardPage() {
         >
           <div>
             <p className="text-sm font-semibold text-[#20211F]">Styling Preferences</p>
-            <p className="text-xs capitalize text-[#77766F]">
+            <p className="text-xs capitalize text-[#5F5E57]">
               {data.profile?.preferences.maintenanceLevel || "medium"} upkeep ·{" "}
               {data.profile?.preferences.styleVibe || "modern"}
             </p>
           </div>
-          <ArrowRight className="h-4 w-4 text-[#77766F] transition-transform group-hover:translate-x-0.5 group-hover:text-[#20211F]" />
+          <ArrowRight className="h-4 w-4 text-[#5F5E57] transition-transform group-hover:translate-x-0.5 group-hover:text-[#20211F]" />
         </Link>
         <Link
           href="/settings#privacy-controls"
@@ -284,9 +287,9 @@ export default function DashboardPage() {
               <ShieldCheck className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
               Consent &amp; Privacy
             </p>
-            <p className="text-xs text-[#77766F]">Review permissions or purge photos</p>
+            <p className="text-xs text-[#5F5E57]">Review permissions or purge photos</p>
           </div>
-          <ArrowRight className="h-4 w-4 text-[#77766F] transition-transform group-hover:translate-x-0.5 group-hover:text-[#20211F]" />
+          <ArrowRight className="h-4 w-4 text-[#5F5E57] transition-transform group-hover:translate-x-0.5 group-hover:text-[#20211F]" />
         </Link>
       </div>
 
@@ -308,9 +311,9 @@ export default function DashboardPage() {
 
           {data.sessions.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-[#E7E3DA] bg-[#F7F5F0]/60 p-8 text-center">
-              <Camera className="mx-auto h-8 w-8 text-[#77766F]" aria-hidden="true" />
+              <Camera className="mx-auto h-8 w-8 text-[#5F5E57]" aria-hidden="true" />
               <p className="mt-2 text-sm font-semibold text-[#20211F]">No analyses yet</p>
-              <p className="mt-1 text-xs text-[#77766F]">
+              <p className="mt-1 text-xs text-[#5F5E57]">
                 Upload a front-facing photo to start your guided face-shape, hair, and beard workflow.
               </p>
               <Link
@@ -335,7 +338,7 @@ export default function DashboardPage() {
                     ) : (
                       <div
                         title="Ephemeral session (photo not stored)"
-                        className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F7F5F0] text-[#77766F] ring-1 ring-[#E7E3DA]"
+                        className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F7F5F0] text-[#5F5E57] ring-1 ring-[#E7E3DA]"
                       >
                         <Camera className="h-5 w-5" aria-hidden="true" />
                       </div>
@@ -344,7 +347,7 @@ export default function DashboardPage() {
                       <p className="text-sm font-semibold text-[#20211F]">
                         {s.topStyleName || "Uploaded Photo Session"}
                       </p>
-                      <p className="text-xs text-[#77766F]">
+                      <p className="text-xs text-[#5F5E57]">
                         {formatDate(s.createdAt)} ·{" "}
                         <span className="capitalize">{s.status.replace("_", " ")}</span>
                         {s.confirmedFaceShape ? ` · Shape: ${s.confirmedFaceShape}` : ""}
@@ -371,21 +374,21 @@ export default function DashboardPage() {
               <h2 className="text-base font-semibold text-[#20211F]">Barber Cards</h2>
             </div>
             <Link
-              href="/saved"
+              href="/saved#barber-cards"
               className="text-xs font-semibold text-[#737A66] underline-offset-4 hover:underline"
             >
-              Saved Styles
+              Manage All
             </Link>
           </div>
 
           {data.barberCards.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-[#E7E3DA] bg-[#F7F5F0]/60 p-6 text-center">
-              <ClipboardList className="mx-auto h-7 w-7 text-[#77766F]" aria-hidden="true" />
+              <ClipboardList className="mx-auto h-7 w-7 text-[#5F5E57]" aria-hidden="true" />
               <p className="mt-2 text-xs font-semibold text-[#20211F]">
                 No saved Barber Cards yet
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-[#77766F]">
-                Open any cut in Recommendations or the Catalogue and click &ldquo;Save Barber Card&rdquo; for chair-ready reference specs.
+              <p className="mt-1 text-[11px] leading-relaxed text-[#5F5E57]">
+                Open any cut in Recommendations or the Catalogue and click &ldquo;Save Card&rdquo; for chair-ready specs.
               </p>
             </div>
           ) : (
@@ -396,25 +399,85 @@ export default function DashboardPage() {
                   className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-[#20211F]">{card.hairstyleName}</p>
+                    <p className="text-sm font-semibold text-[#20211F]">
+                      {card.title || card.hairstyleName}
+                    </p>
                     {card.faceShapeEstimate && (
                       <span className="rounded-full bg-[#F7F5F0] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#737A66]">
                         {card.faceShapeEstimate}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-[#77766F]">
+                  <p className="mt-1 text-xs text-[#5F5E57]">
                     Top: {card.topLength} · Sides: {card.sideStyle}
                   </p>
-                  <p className="mt-1 text-[11px] text-[#77766F]">
-                    Saved {formatDate(card.createdAt)}
-                  </p>
+                  {card.barberNotes && (
+                    <p className="mt-1 line-clamp-1 text-[11px] italic text-[#737A66]">
+                      Note: {card.barberNotes}
+                    </p>
+                  )}
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-[#5F5E57]">Saved {formatDate(card.createdAt)}</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingCard(card)}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-white px-2.5 py-1 font-semibold text-[#20211F] hover:border-[#B69A70]"
+                      >
+                        <Edit2 className="h-3 w-3" aria-hidden="true" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewingCard({
+                            name: card.title || card.hairstyleName,
+                            category: "men_hair",
+                            referenceImageUrl:
+                              card.referenceImageUrl ||
+                              "/images/placeholders/men-hair-placeholder.svg",
+                            maintenanceLevel: card.maintenanceLevel || "medium",
+                            confirmedFaceShape: card.faceShapeEstimate,
+                            hairCharacteristics: card.hairCharacteristics,
+                            barberSpec: {
+                              topStyle: card.topStyle,
+                              topLength: card.topLength,
+                              sideStyle: card.sideStyle,
+                              fadeType: card.fadeType,
+                              backStyle: card.backStyle,
+                              beardDetails: card.beardDetails,
+                              stylingInstructions: card.stylingInstructions,
+                            },
+                          })
+                        }
+                        className="rounded-full bg-[#242521] px-2.5 py-1 font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
+                      >
+                        Open
+                      </button>
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
         </div>
       </div>
+
+      <BarberCardModal style={viewingCard} onClose={() => setViewingCard(null)} />
+      <EditBarberCardModal
+        card={editingCard}
+        onClose={() => setEditingCard(null)}
+        onSaved={(updated) =>
+          setData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  barberCards: prev.barberCards.map((c) => (c._id === updated._id ? updated : c)),
+                }
+              : prev
+          )
+        }
+      />
     </div>
   );
 }

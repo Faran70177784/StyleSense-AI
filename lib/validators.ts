@@ -80,6 +80,31 @@ export const BarberCardSchema = z.object({
   referenceImageUrl: z.string().trim().max(500).optional(),
 });
 
+export const BarberCardUpdateSchema = z
+  .object({
+    title: z.string().trim().min(2).max(120).optional(),
+    hairstyleName: z.string().trim().min(2).max(100).optional(),
+    beardStyleName: z.string().trim().max(100).optional(),
+    maintenanceLevel: z.string().trim().max(40).optional(),
+    topStyle: z.string().trim().min(2).max(200).optional(),
+    topLength: z.string().trim().min(1).max(120).optional(),
+    sideStyle: z.string().trim().min(2).max(200).optional(),
+    fadeType: z.string().trim().min(1).max(120).optional(),
+    backStyle: z.string().trim().min(2).max(200).optional(),
+    beardDetails: z.string().trim().max(300).optional(),
+    stylingInstructions: z.string().trim().min(5).max(800).optional(),
+    barberNotes: z.string().trim().max(500).optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one Barber Card field must be provided to update.",
+  });
+
+export const SessionFeedbackSchema = z.object({
+  targetType: z.enum(["face_analysis", "hair_analysis", "recommendation", "tryon"]).default("recommendation"),
+  wasAccurate: z.boolean(),
+  comment: z.string().trim().max(500).optional(),
+});
+
 export const AdminStyleSchema = z.object({
   slug: z
     .string()

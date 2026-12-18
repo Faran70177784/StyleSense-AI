@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   RECOMMENDATION_EXPLANATION_PROMPT,
   EXPLANATION_PROMPT_VERSION,
+  EXPLANATION_MAX_TOKENS,
 } from "@/lib/prompts";
 
 export type AIErrorCode =
@@ -148,6 +149,11 @@ export const GroundedExplanationsSchema = z.object({
  */
 export async function generateGroundedStyleExplanations(input: {
   profile: Record<string, unknown>;
+  historySummary?: {
+    previousSessionCount: number;
+    recentFaceShapes: string[];
+    recentTopStyles: string[];
+  };
   candidates: Array<{
     slug: string;
     name: string;
@@ -161,22 +167,53 @@ export async function generateGroundedStyleExplanations(input: {
   const allowedSlugs = new Set(input.candidates.map((c) => c.slug));
   const payload = `${RECOMMENDATION_EXPLANATION_PROMPT}\n\nINPUT_JSON:\n${JSON.stringify(input)}`;
 
-  try {
-    const raw = await callGeminiAPI([{ text: payload }], 650, 12000);
-    const parsed = GroundedExplanationsSchema.parse(extractJsonObject(raw));
+  async function requestAndParse(promptText: string): Promise<Record<string, string> | null> {
+    const raw = await callGeminiAPI([{ text: promptText }], EXPLANATION_MAX_TOKENS, 12000);
+    const parsed = GroundedExplanationsSchema.safeParse(extractJsonObject(raw));
+    if (!parsed.success) {
+      throw new Error(`GroundedExplanationsSchema failed: ${parsed.error.issues[0]?.message ?? "invalid"}`);
+    }
     const map: Record<string, string> = {};
-    for (const item of parsed.explanations) {
+    for (const item of parsed.data.explanations) {
       if (allowedSlugs.has(item.slug)) {
         map[item.slug] = item.explanation;
       }
     }
-    if (Object.keys(map).length === 0) return null;
-    return {
-      map,
-      modelVersion: `${getGeminiModel()}:${EXPLANATION_PROMPT_VERSION}`,
-    };
-  } catch (err) {
-    console.warn("Grounded LLM explanation fallback triggered:", err);
-    return null;
+    return Object.keys(map).length > 0 ? map : null;
+  }
+
+  try {
+    const firstAttempt = await requestAndParse(payload);
+    if (firstAttempt) {
+      return {
+        map: firstAttempt,
+        modelVersion: `${getGeminiModel()}:${EXPLANATION_PROMPT_VERSION}`,
+      };
+    }
+    throw new Error("Empty grounded slug map on first attempt.");
+  } catch (firstErr) {
+    // Do not waste retry calls on rate-limit/timeout/not-configured errors; retry once on malformed JSON/schema
+    if (
+      firstErr instanceof AIProviderError &&
+      ["AI_NOT_CONFIGURED", "AI_QUOTA_EXCEEDED", "AI_TIMEOUT"].includes(firstErr.code)
+    ) {
+      console.warn("Grounded LLM explanation fallback triggered:", firstErr.message);
+      return null;
+    }
+
+    try {
+      const strictRetryPayload =
+        `${payload}\n\nSTRICT RETRY INSTRUCTION: Your previous response was invalid JSON or omitted required slugs. ` +
+        `Respond ONLY with valid JSON matching {"explanations":[{"slug":"...","explanation":"..."}]} using exact candidate slugs.`;
+      const retryAttempt = await requestAndParse(strictRetryPayload);
+      if (!retryAttempt) return null;
+      return {
+        map: retryAttempt,
+        modelVersion: `${getGeminiModel()}:${EXPLANATION_PROMPT_VERSION}`,
+      };
+    } catch (retryErr) {
+      console.warn("Grounded LLM explanation retry exhausted; falling back deterministically:", retryErr);
+      return null;
+    }
   }
 }
