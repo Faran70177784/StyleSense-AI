@@ -18,7 +18,7 @@
 | :---: | :---: |
 | ![Landing Desktop](docs/screenshots/landing-desktop.png) | ![Landing Mobile](docs/screenshots/landing-mobile.png) |
 
-| Dashboard Analytics & Barber Cards | Personalized Recommendations & Feedback | Hairstyles Catalogue (`27` Curated Styles) |
+| Dashboard Analytics & Barber Cards | Personalized Recommendations & Feedback | Hairstyles Catalogue (`31` Curated Styles) |
 | :---: | :---: | :---: |
 | ![Dashboard Analytics](docs/screenshots/dashboard-charts-desktop.png) | ![Recommendations & Feedback](docs/screenshots/recommendations-desktop.png) | ![Hairstyle Catalogue](docs/screenshots/catalogue-hairstyles-desktop.png) |
 
@@ -28,8 +28,8 @@
 
 - **Problem:** Clients frequently pick styles based on mismatched celebrity photos, waste money on unsuitable cuts, and struggle to describe guard numbers, taper heights, and necklines at the salon.
 - **Target Users:** Men and women seeking tailored haircut/beard guidance before visiting a barber or salon, and stylists needing structured reference specifications.
-- **Must Have (Live):** Registration/Login/Logout (`bcryptjs` + Auth.js v5), granular opt-in consent, `<= 1280px` EXIF-stripped image upload, MediaPipe 478-landmark validation & `< 60%` retake prompt, user trait confirmation gate, 27-style Men's/Women's/Beard catalogue, 5-factor weighted recommender with grounded explanations/fallback, Barber Reference Cards (full CRUD + single-page `@media print`), searchable/filterable paginated History, persisted `"Was this accurate?"` feedback, Dashboard SVG analytics, and persistent rate limiting.
-- **Should / Could Have:** Cached on-device MediaPipe hair-colour tinting with draggable Before/After slider, side-by-side style comparison, PWA `manifest.webmanifest`, and disabled-by-default experimental FLUX.2 `TryOnProvider` interface.
+- **Must Have (Live):** Registration/Login/Logout (`bcryptjs` + Auth.js v5), granular opt-in consent, `<= 1280px` EXIF-stripped image upload, MediaPipe 478-landmark validation & `< 60%` retake prompt, user trait confirmation gate, 31-style Men's/Women's/Unisex/Beard catalogue, 5-factor weighted recommender with grounded explanations/fallback, Barber Reference Cards (full CRUD, single-page `@media print`, public read-only `/card/[shareToken]` + QR SVG), searchable/filterable paginated History, persisted `"Was this accurate?"` feedback, Dashboard SVG analytics, and persistent MongoDB TTL rate limiting.
+- **Enterprise v2 Capabilities (Live):** Grounded **AI Stylist Assistant** (`/assistant` + slide-over drawer via Cloudflare Workers AI `@cf/zai-org/glm-4.7-flash` / `@cf/google/gemma-4-26b-a4b-it`, Gemini/OpenAI optional adapters, and deterministic fallback), **Daily Grooming Routine & Next Trim Countdown** (`/routine`), **Style & Beard Try-On Lookbook** (`/tryon/[analysisId]`, `/saved#lookbook`, cached on-device MediaPipe tinting + FLUX.2 `TryOnProvider`), **Unisex Catalogue Focus** (`mens` / `womens` / `all`), **Command Palette** (`Ctrl/Cmd+K`), offline retry banner, error boundaries, and PWA `manifest.webmanifest`.
 
 ---
 
@@ -42,7 +42,7 @@
 | Database | MongoDB Atlas M0 + Mongoose (`lib/db.ts` connection cache) | Least-privilege `readWrite@stylesense` DB user, `{ userId, createdAt }` compound indexes |
 | Authentication | Auth.js v5 (`next-auth`) + `bcryptjs` | JWT sessions (`trustHost: true`), IP + email credential throttling |
 | Computer Vision | `@mediapipe/tasks-vision` (Apache 2.0, browser WASM) | Face Detector, 478 Landmarker, cached Hair Segmenter (`hair_segmenter.tflite`) |
-| LLM & Prompts | `lib/ai.ts` + versioned `lib/prompts.ts` (`rec-explain-v1.1`) | Optional text-only grounded explanations (`max_tokens: 650`, 1 JSON retry + deterministic fallback; zero photos sent) |
+| LLM & Prompts | `lib/ai.ts` + versioned `lib/prompts.ts` (`rec-explain-v1.1`, `stylist-chat-v1.0`) | Cloudflare Workers AI text models (`@cf/zai-org/glm-4.7-flash`, `@cf/google/gemma-4-26b-a4b-it`), optional Gemini/OpenAI text-only, Zod verification + deterministic fallback; zero photos sent |
 | Hosting | Vercel (`stylesense-ai`, Production `main`) | Automated CI builds, cron cleanup route (`/api/internal/process-deletions`) |
 
 ```mermaid
@@ -90,6 +90,8 @@ Verify locally with:
 ```bash
 npm run lint
 npm run typecheck
+npm run test:assistant
+npm run test:tryon
 npm run test:ai-vision
 npm run test:qa
 npm run test:security

@@ -29,8 +29,11 @@ All routes are built mobile-first (`360px` baseline with bottom tab navigation i
 | `/catalogue/hairstyles`, `/catalogue/beards` | Public | Responsive search/filter/sort bar, dismissible active-filter chips, skeleton grid, Style Details modal, Barber Card modal |
 | `/about`, `/privacy`, `/terms`, `/contact` | Public | Transparent scoring methodology, consent/retention rules, terms, validated MongoDB-backed contact form |
 | `/login`, `/register` | Public (Auth) | `autoComplete` fields, password show/hide toggle, live password rule checklist, grooming category selector |
-| `/onboarding` | Protected | Skippable optional style preferences (`preferredLength`, `hairTexture`, `hairDensity`, `maintenanceLevel`, `styleVibe`, `beardPreference`) |
-| `/dashboard` | Protected | Daily quota pills, 4 metric cards, 3 SVG Analytics Charts (`AnalyticsCharts`), quick links, Recent Analyses, Barber Cards with Edit/Open |
+| `/onboarding` | Protected | Skippable optional style preferences (`genderFocus`: `mens`/`womens`/`all`, length, texture, density, maintenance, vibe, beard) |
+| `/dashboard` | Protected | Daily quota pills, metrics, 3 SVG Analytics Charts, **Next Trim Countdown** & Routine widget, Saved Try-On Lookbook, Recent Analyses, Barber Cards |
+| `/assistant` | Protected | Grounded **AI Stylist Assistant** thread sidebar, starter chips, clickable style pills, 1-click Save Consultation Card / Add to Routine (also via Slide-Over Drawer) |
+| `/routine` | Protected | Daily/weekly grooming steps checklist, active product shelf, last haircut date, configurable trim interval & Next Trim Countdown |
+| `/card/[shareToken]` | Public (Opt-In) | Read-only shared Salon/Barber Consultation Card with inline QR SVG and zero personal photos/email exposed |
 | `/analyze` | Protected | 4-step `AnalysisStepper`, photo dropzone/camera capture, client `1280px` EXIF-strip compressor, 4 opt-in consent checkboxes |
 | `/analyze/[id]` | Protected | Measured geometric ratios, `< 60%` retake CTA, CV hair coverage notice, manual trait confirmation gate (`unknown` honesty), `FeedbackWidget` |
 | `/analyze/[id]/recommendations` | Protected | Confirmed profile summary bar, 5-factor score breakdowns, Compare modal, Beard pairings, persisted `"Was this accurate?"` `FeedbackWidget` |
@@ -89,17 +92,19 @@ All database operations run server-side through the cached Mongoose connector (`
 |---|---|---|
 | `users` (`User.ts`) | `_id`, `name`, `email` (unique), `passwordHash` (`select: false`), `role` (`user`/`admin`), `photoConsentAccepted`, `dailyQuota` | Unique index on `email`. Parent entity for all user-owned collections. |
 | `userpreferences` (`UserPreference.ts`) | `userId` (unique ref `User`), `groomingCategory`, `preferredLength`, `hairTexture`, `hairDensity`, `maintenanceLevel`, `styleVibe`, `beardPreference`, `onboardingCompleted` | Unique index on `userId` (`1:1` with `User`). |
-| `styles` (`Style.ts`) | `slug` (unique), `name`, `category` (`men_hair`/`women_hair`/`beard`), `suitableFaceShapes[]`, `suitableTextures[]`, `suitableLengths[]`, `suitableDensities[]`, `maintenanceLevel`, `styleVibes[]`, `pairedBeardSlugs[]`, `barberSpec` | Unique index on `slug`, compound index on `{ category, maintenanceLevel }`. 27 curated styles seeded cleanly. |
+| `styles` (`Style.ts`) | `slug` (unique), `name`, `category` (`men_hair`/`women_hair`/`beard`), `suitableFaceShapes[]`, `suitableTextures[]`, `suitableLengths[]`, `suitableDensities[]`, `maintenanceLevel`, `styleVibes[]`, `pairedBeardSlugs[]`, `barberSpec` | Unique index on `slug`, compound index on `{ category, maintenanceLevel }`. 31 curated styles additively seeded cleanly (`lib/catalogue-seed.ts`). |
 | `consentrecords` (`ConsentRecord.ts`) | `userId`, `sessionId`, `processForAnalysis`, `storeImageForHistory`, `externalGenerativePreview`, `academicEvaluationUse`, `consentVersion`, `withdrawnAt`, `expiresAt` | Indexes `{ userId: 1, createdAt: -1 }` and `{ userId: 1, sessionId: 1, withdrawnAt: 1 }`. |
 | `analysissessions` (`AnalysisSession.ts`) | `userId`, `sourceImageUrl`, `sourceImagePublicId`, `status`, `faceAnalysisId`, `hairAnalysisId`, `confirmedFaceShape`, `topStyleName` | Compound index `{ userId: 1, createdAt: -1 }`. |
 | `faceanalyses` (`FaceAnalysis.ts`) | `sessionId`, `userId`, `boundingBox`, `qualityChecks`, `ratios`, `estimatedFaceShape`, `secondaryFaceShape`, `confidence`, `userCorrectedFaceShape` | Indexed on `sessionId`, `{ userId: 1, createdAt: -1 }`. |
 | `hairanalyses` (`HairAnalysis.ts`) | `sessionId`, `userId`, `segmentationCoverage`, `aiEstimates`, `userConfirmed`, `wasCorrectedByUser`, `modelVersion` | Indexed on `sessionId`, `userId`. |
 | `recommendations` (`Recommendation.ts`) | `userId`, `sessionId`, `recommendationType` (`hairstyle`/`beard`), `items[]` (with `scoreBreakdown` & `barberCard`), `explanationSource`, `modelVersion` | Compound indexes `{ sessionId: 1, recommendationType: 1 }` and `{ userId: 1, createdAt: -1 }`. |
-| `barbercards` (`BarberCard.ts`) | `userId`, `sessionId`, `title`, `hairstyleName`, `faceShapeEstimate`, `maintenanceLevel`, `topStyle`, `topLength`, `sideStyle`, `fadeType`, `backStyle`, `beardDetails`, `stylingInstructions`, `barberNotes` | Compound index `{ userId: 1, createdAt: -1 }`. Supports full CRUD (`GET/POST/PATCH/DELETE`). |
+| `barbercards` (`BarberCard.ts`) | `userId`, `sessionId`, `tryOnJobId`, `tryOnPreviewUrl`, `shareToken`, `isPublicShared`, `title`, `hairstyleName`, `topStyle`..`stylingInstructions`, `barberNotes` | Compound index `{ userId: 1, createdAt: -1 }` and sparse unique index `{ shareToken: 1 }`. Supports CRUD + QR sharing. |
 | `savedstyles` (`SavedStyle.ts`) | `userId`, `styleId`, `sessionId`, `notes` | Unique `{ userId: 1, styleId: 1 }`, `{ userId: 1, createdAt: -1 }`. |
 | `feedbacks` (`Feedback.ts`) | `userId`, `sessionId`, `targetType`, `wasAccurate` (bool), `comment` | Indexes `{ userId: 1, sessionId: 1, targetType: 1 }` and `{ userId: 1, createdAt: -1 }`. |
-| `tryonjobs` (`TryOnJob.ts`) | `userId`, `sessionId`, `styleId`, `tryOnType`, `provider`, `status`, `isFavourite`, `resultImageUrl`, `resultImagePublicId` | Indexed on `userId`, `sessionId`. |
-| `ratelimits` (`RateLimit.ts`) | `key` (unique), `count`, `resetAt` | MongoDB TTL index (`expireAfterSeconds: 0` on `resetAt`) for serverless-safe persistent rate limiting. |
+| `tryonjobs` (`TryOnJob.ts`) | `userId`, `sessionId`, `analysisId`, `hairstyleId`, `hairstyleName`, `beardId`, `beardName`, `prompt`, `modelUsed`, `provider`, `quotaConsumed`, `savedToLookbook`, `resultImagePublicId` | Compound indexes `{ userId: 1, analysisId: 1, createdAt: -1 }`, `{ userId: 1, savedToLookbook: 1, createdAt: -1 }`. |
+| `assistantthreads` (`AssistantThread.ts`) | `userId`, `title`, `messages[]` (role, content, slugs, steps, suggestedCardDraft, modelUsed, source), `updatedAt` | Compound index `{ userId: 1, updatedAt: -1 }`. |
+| `routinelogs` (`RoutineLog.ts`) | `userId` (unique), `steps[]`, `products[]`, `lastHaircutDate`, `trimIntervalWeeks`, `lastCheckInDateKey` | Unique index on `userId` + `{ userId: 1, updatedAt: -1 }`. |
+| `ratelimits` (`RateLimit.ts`) | `key` (unique fixed-window bucket), `count`, `expiresAt` | MongoDB TTL index (`expireAfterSeconds: 0` on `expiresAt`) for serverless-safe persistent rate limiting. |
 | `pendingdeletions` (`PendingDeletion.ts`) | `publicId`, `reason`, `status`, `attempts`, `nextRetryAt`, `leaseUntil` | Compound indexes `{ status: 1, nextRetryAt: 1 }` for safe background retry cleanup. |
 | `contactmessages` (`ContactMessage.ts`) | `name`, `email`, `subject`, `message` | Indexed `{ createdAt: -1 }`. |
 
@@ -127,7 +132,12 @@ All database operations run server-side through the cached Mongoose connector (`
 | `PATCH/DELETE` | `/api/barber-cards/[id]` | Edit or delete a saved Barber Reference Card | User session (`userId` ownership check) + Zod |
 | `GET/POST/DELETE` | `/api/saved` | Manage bookmarked styles | User session (`userId` ownership check) |
 | `GET` | `/api/history` | Search, filter (`faceShape`, `status`), and paginate (`page`, `limit`) sessions | User session (`userId`-scoped) |
-| `POST` | `/api/tryon` | Disabled experimental generative route + cloud colour-save quota enforcement | User session + explicit external consent (`403`) + daily cap (`429`) |
+| `GET/POST/DELETE` | `/api/assistant` | Persistent AI Stylist threads & grounded responses | Auth checked before `req.json()`, injection guard, `30/day` quota (`429`) |
+| `GET/POST/PATCH/DELETE` | `/api/routine` | Daily/weekly grooming steps, products & haircut cadence | User session (`userId`-scoped) + Zod discriminated union |
+| `POST` | `/api/barber-cards/[id]/share` | Enable, regenerate, or revoke Barber Card `shareToken` | User session (`userId` ownership check) + Zod |
+| `GET` | `/api/barber-cards/public/[shareToken]` | Read-only shared consultation card (`isPublicShared: true`) | Public (`404` when revoked/missing; zero PII/photos) |
+| `POST` | `/api/tryon/generate`, `/api/tryon` | External generative try-on + cloud colour-save quota enforcement | User session + explicit external consent (`403`) + daily cap (`429`) |
+| `GET/POST` | `/api/tryon/lookbook`, `/api/tryon/capabilities` | Saved try-on lookbook & safe server capability status | User session (`userId`-scoped) |
 | `GET/POST` | `/api/images/[kind]/[id]` | Short-lived private signed Cloudinary proxy | User session (`userId` ownership verification) |
 | `GET/POST` | `/api/internal/process-deletions` | Execute `PendingDeletion` batch retries cleanly | Bearer `CRON_SECRET` (`401` / `503`) |
 | `GET/DELETE` | `/api/admin/styles`, `GET /api/admin/messages` | Admin catalogue & inbox management | User session with `role === "admin"` (`403`) |

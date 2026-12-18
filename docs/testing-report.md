@@ -42,11 +42,13 @@
 |---|---|---|
 | `npm run lint` | Next.js ESLint rules across TypeScript/TSX | **PASS** (`0` warnings, `0` errors) |
 | `npm run typecheck` | Strict `tsc --noEmit` across entire app | **PASS** (`0` errors) |
+| `npm run test:assistant` | AI Stylist auth-before-JSON (`401`/`400`), IDOR (`404`), quota (`429`), prompt injection guard, Routine CRUD/rollover, share-link revoke (`404`), QR SVG matrix | **PASS** (`5/5` suites passed) |
+| `npm run test:tryon` | Try-On auth (`401`), IDOR (`404`), consent (`403`), disabled fallback (`503`), daily quota (`429`), mocked provider & prompt check | **PASS** (`9/9` passed) |
 | `npm run test:ai-vision` | Magic bytes, PNG dimensions, quality gate, face-shape classifier, Zod AI schema | **PASS** (`7/7` passed) |
-| `npm run test:qa` | 30-case synthetic face fixture, 7 recommender/Zod checks, static security scan | **PASS** (`22/30` Top-1, `27/30` Top-2, `7/7` recommender/Zod) |
+| `npm run test:qa` | 30-case synthetic face fixture, 7 recommender/Zod checks (`31` styles, `11` beards), static security scan | **PASS** (`22/30` Top-1, `27/30` Top-2, `7/7` recommender/Zod) |
 | `npm run test:security` | Consent defaults, `PendingDeletion` retry worker, 15/day quota race check, cron auth, health readiness | **PASS** (`11/11` suites passed) |
-| `npm run test:mongodb` | Atlas `readWrite@stylesense` SCRAM auth, ping, 16-collection read, isolated R/W/D test | **PASS** |
-| `npm run test:smoke` (`https://stylesense-ai-redesign.vercel.app`) | 40+ unauthenticated public `200`, protected `307`, forged cookie `307`, API `401`, health `200` checks | **PASS** |
+| `npm run test:mongodb` | Atlas `readWrite@stylesense` SCRAM auth, ping, collection read, isolated R/W/D test | **PASS** |
+| `npm run test:smoke` (`https://stylesense-ai-redesign.vercel.app`) | Unauthenticated public `200`, protected `307`, forged cookie `307`, protected API `401` (incl. `/assistant`, `/routine`, `/api/tryon/*`), health `200` | **PASS** (`57/57` checks) |
 | `npm audit` | Non-breaking `npm audit fix` applied (`next 15.5.31`, `mongoose 8.24.15`). 5 semver-major transitive advisories remain (`mongodb`/`mongoose 9`, `postcss`/`next 16`, `zod 4`) — not auto-forced to avoid breaking Next 15/Auth.js v5; mitigated by strict `+srv`/`*.mongodb.net` checks, bounded Zod schemas, and static Tailwind CSS compilation. | **DOCUMENTED** |
 
 ---
@@ -68,7 +70,7 @@
 | `/catalogue/hairstyles` | Desktop | **96** | **100** | **100** | LCP `1845 ms` · TTFB `71 ms` · CLS `0.00` |
 | `/catalogue/hairstyles` | Mobile | **96** | **100** | **100** | CLS `0.00` |
 
-> **Note:** Preview `<main>` semantic landmark was additionally added to [app/page.tsx](file:///C:/Users/alifa/.gemini/antigravity/scratch/StyleSense-AI/app/page.tsx) after the `5c38b66` Lighthouse run to resolve `landmark-one-main`.
+> **Note:** Preview `<main>` semantic landmark was added to [app/page.tsx](file:///C:/Users/alifa/.gemini/antigravity/scratch/StyleSense-AI/app/page.tsx) after the `5c38b66` Lighthouse run to resolve `landmark-one-main`, and Enterprise v2 subsequently replaced `#77766F`/`#8E8C84` and light-background accent tokens with WCAG AA contrast colors (`#5F5E57`, `#565C4B`, `#7A6136`) across public and protected UI components.
 
 ---
 
