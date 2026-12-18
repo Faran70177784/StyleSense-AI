@@ -83,6 +83,7 @@ export default function LandingPage() {
     <div className="min-h-screen overflow-x-hidden bg-[#F7F5F0] text-[#20211F]">
       <PublicHeader />
 
+      <main>
       {/* Hero Section */}
       <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 lg:pb-24 lg:pt-20">
         <div className="grid items-center gap-12 lg:grid-cols-12">
@@ -431,6 +432,7 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      </main>
 
       <PublicFooter />
     </div>
