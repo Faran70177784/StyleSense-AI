@@ -366,7 +366,7 @@ async function callCloudflareTextModel(
           { role: "system", content: STYLIST_ASSISTANT_SYSTEM_PROMPT },
           { role: "user", content: userPrompt },
         ],
-        max_tokens: Math.max(ASSISTANT_MAX_TOKENS, 900),
+        max_tokens: 480,
         temperature: 0.25,
       }),
     });
@@ -603,13 +603,22 @@ export async function generateGroundedStylistReply(input: {
     genderFocus: input.context.genderFocus,
     topRecommendations: input.context.topRecommendations.slice(0, 4),
     savedCardNames: input.context.savedCardNames.slice(0, 4),
-    catalogueStyles: input.context.catalogueStyles.slice(0, 10).map((s) => ({
-      slug: s.slug,
-      name: s.name,
-      category: s.category,
-      maintenanceLevel: s.maintenanceLevel,
-      barberSpec: s.barberSpec,
-    })),
+    catalogueStyles: input.context.catalogueStyles.slice(0, 8).map((s, idx) =>
+      idx < 2
+        ? {
+            slug: s.slug,
+            name: s.name,
+            category: s.category,
+            maintenanceLevel: s.maintenanceLevel,
+            barberSpec: s.barberSpec,
+          }
+        : {
+            slug: s.slug,
+            name: s.name,
+            category: s.category,
+            maintenanceLevel: s.maintenanceLevel,
+          }
+    ),
   };
 
   const recentTurns = input.history
@@ -631,11 +640,11 @@ export async function generateGroundedStylistReply(input: {
     const configuredPrimary = process.env.CLOUDFLARE_TEXT_MODEL?.trim();
     const configuredSecondary = process.env.CLOUDFLARE_TEXT_FALLBACK_MODEL?.trim();
     const modelsWithCaps: Array<{ model: string; capMs: number }> = [
-      ...(configuredPrimary ? [{ model: configuredPrimary, capMs: 6000 }] : []),
-      { model: "@cf/meta/llama-3.1-8b-instruct-fast", capMs: 6000 },
+      ...(configuredPrimary ? [{ model: configuredPrimary, capMs: 10000 }] : []),
+      { model: "@cf/meta/llama-3.1-8b-instruct-fast", capMs: 10000 },
       { model: "@cf/meta/llama-3.1-8b-instruct", capMs: 4500 },
-      ...(configuredSecondary ? [{ model: configuredSecondary, capMs: 4000 }] : []),
-      { model: "@cf/google/gemma-4-26b-a4b-it", capMs: 3500 },
+      ...(configuredSecondary ? [{ model: configuredSecondary, capMs: 3500 }] : []),
+      { model: "@cf/google/gemma-4-26b-a4b-it", capMs: 3000 },
     ];
     const seen = new Set<string>();
     for (const entry of modelsWithCaps) {
