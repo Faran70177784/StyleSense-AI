@@ -319,6 +319,13 @@ async function run() {
   assert.ok(promptText.includes("Warm Chestnut"));
   assert.ok(promptText.includes("Matte clay finish"));
 
+  const naturalEspressoPrompt = buildIdentityPreservingTryOnPrompt({
+    hairstyleName: VALID_STYLE.name,
+    barberSpec: VALID_STYLE.barberSpec,
+    targetColorName: "Rich Natural Espresso",
+  });
+  assert.ok(naturalEspressoPrompt.includes("Rich Natural Espresso"));
+
   const originalFlag = process.env.ENABLE_EXPERIMENTAL_FLUX2_TRYON;
   process.env.ENABLE_EXPERIMENTAL_FLUX2_TRYON = "false";
   const caps = getTryOnCapabilities();

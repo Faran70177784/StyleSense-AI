@@ -1149,7 +1149,7 @@ export default function VirtualTryOnPage() {
                             <img
                               src={slotItem.url}
                               alt={`Look ${slotKey}: ${slotItem.meta.hairstyleName}`}
-                              className="h-36 w-full rounded-xl bg-[#1A1B18] object-contain"
+                              className="mx-auto aspect-[3/4] max-h-56 w-auto rounded-xl bg-[#F7F5F0] object-cover object-top"
                             />
                             <p className="font-semibold text-[#20211F]">
                               {slotItem.meta.hairstyleName} · {slotItem.meta.beardName}
@@ -1516,7 +1516,7 @@ export default function VirtualTryOnPage() {
                         <ShieldCheck className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
                         External Provider: {capabilities.activeProviderName}
                       </span>
-                      <span className="text-[11px] font-semibold text-[#737A66]">
+                      <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-[#737A66]">
                         {capabilities.remainingToday}/{capabilities.dailyLimit} left today
                       </span>
                     </div>

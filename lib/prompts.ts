@@ -103,14 +103,18 @@ export function buildIdentityPreservingTryOnPrompt(input: TryOnPromptInput): str
         }`
       : "with a clean-shaven jawline and cleanly trimmed upper lip";
 
-  const requestedColor =
-    input.targetColorName &&
-    !input.targetColorName.toLowerCase().includes("preserve") &&
-    !input.targetColorName.toLowerCase().includes("natural")
-      ? `${input.targetColorName.trim()} hair color tone with natural highlights`
-      : input.currentColor && input.currentColor !== "unknown"
-      ? `natural ${input.currentColor} hair color tone`
-      : null;
+  const normalizedTargetColor = input.targetColorName?.trim().toLowerCase() ?? "";
+  const isPreserveColor =
+    !normalizedTargetColor ||
+    normalizedTargetColor === "natural" ||
+    normalizedTargetColor.includes("preserve") ||
+    normalizedTargetColor.startsWith("keep natural");
+
+  const requestedColor = !isPreserveColor
+    ? `${input.targetColorName!.trim()} hair color tone with natural highlights`
+    : input.currentColor && input.currentColor !== "unknown"
+    ? `natural ${input.currentColor} hair color tone`
+    : null;
 
   const traitParts = [
     input.faceShape && input.faceShape !== "inconclusive"
