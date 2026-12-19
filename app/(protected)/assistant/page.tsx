@@ -33,6 +33,15 @@ export default function AssistantPage() {
           if (loaded[0]) setActiveThread(loaded[0]);
           setQuota(json.quota ?? null);
           setProfileSummary(json.profileSummary ?? null);
+          if (Array.isArray(json.referencedStyles) && json.referencedStyles.length > 0) {
+            setStylesMap((prev) => {
+              const next = { ...prev };
+              for (const s of json.referencedStyles as ReferencedStyleItem[]) {
+                next[s.slug] = s;
+              }
+              return next;
+            });
+          }
         }
       } finally {
         setLoading(false);

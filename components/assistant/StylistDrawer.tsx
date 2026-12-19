@@ -37,6 +37,15 @@ export function StylistDrawer({
         if (!active || !json) return;
         setQuota(json.quota ?? null);
         setProfileSummary(json.profileSummary ?? null);
+        if (Array.isArray(json.referencedStyles) && json.referencedStyles.length > 0) {
+          setStylesMap((prev) => {
+            const next = { ...prev };
+            for (const s of json.referencedStyles as ReferencedStyleItem[]) {
+              next[s.slug] = s;
+            }
+            return next;
+          });
+        }
         if (!thread && Array.isArray(json.threads) && json.threads[0]) {
           setThread(json.threads[0]);
         }

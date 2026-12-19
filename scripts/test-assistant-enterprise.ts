@@ -343,15 +343,64 @@ async function run() {
   });
   assert.ok(blueprint.clipperGuardProgression.includes("#"));
   assert.ok(blueprint.readThisToBarber.includes("Textured Crop with Mid Fade"));
+
+  // Low texture score must NOT falsely claim "Works naturally with your <texture>"
+  const lowTextureDecision = buildStyleDecisionSummary(
+    { ...rankedSample, scoreBreakdown: { ...rankedSample.scoreBreakdown, hairTexture: 8 } } as unknown as RankedStyleResult,
+    {
+      faceShape: "heart",
+      hairTexture: "straight",
+      hairLength: "medium",
+      hairDensity: "thick",
+      maintenanceLevel: "medium",
+      styleVibe: "modern",
+    }
+  );
+  assert.equal(lowTextureDecision.whyThisSuitsYou.some((w) => w.includes("Works naturally with")), false);
+  assert.ok(lowTextureDecision.whyThisSuitsYou.some((w) => w.includes("adapted to your straight texture")));
   console.log("  PASS [6] v3 Decision Engine, Face Enhancement Coach & Barber Execution Blueprint verified");
 
-  // 7. v3 Multi-turn AI Stylist memory & contextual quick-asks
+  // 7. v3 Multi-turn AI Stylist memory, ranking precedence & regression guards
   const richCtx = {
     ...SAMPLE_CONTEXT,
     faceRatios: { lengthToWidth: 1.32, foreheadToJaw: 1.04, cheekboneToJaw: 1.08, chinAngleDeg: 112 },
   };
   const suitReply = buildDeterministicStylistFallback("Why does my top style suit my face?", richCtx);
   assert.ok(suitReply.reply.includes("1.32") && suitReply.recommendedStyleSlugs.includes("textured-crop-mid-fade"));
+
+  // Even if catalogueStyles has a beard entry first, empty topRecommendations prefers hairstyles and never leaks "n/a"
+  const beardFirstCtx = {
+    ...richCtx,
+    topRecommendations: [],
+    catalogueStyles: [
+      {
+        _id: "507f1f77bcf86cd799439099",
+        slug: "balbo-beard",
+        name: "Balbo Beard",
+        category: "beard",
+        maintenanceLevel: "high",
+        suitableFaceShapes: ["round", "diamond"],
+        suitableTextures: ["straight", "wavy", "curly", "coily"],
+        barberSpec: {
+          topStyle: "N/A (beard style)",
+          topLength: "10–14mm chin",
+          sideStyle: "Zero sideburns",
+          fadeType: "Disconnected",
+          backStyle: "N/A",
+          beardDetails: "Detached goatee + mustache",
+          stylingInstructions: "Shape razor edges every 2 days.",
+        },
+      },
+      ...richCtx.catalogueStyles,
+    ],
+  };
+  const beardFallbackCheck = buildDeterministicStylistFallback("Why does my top style suit my face?", beardFirstCtx);
+  assert.equal(beardFallbackCheck.reply.toLowerCase().includes("n/a (beard style)"), false);
+  assert.equal(beardFallbackCheck.recommendedStyleSlugs[0], "textured-crop-mid-fade");
+
+  const getAuthedWithRefs = await executeAssistantGet(null, makeAssistantDeps());
+  assert.equal(getAuthedWithRefs.status, 200);
+  assert.ok(Array.isArray(getAuthedWithRefs.body.referencedStyles));
 
   const multiTurnReply = buildDeterministicStylistFallback(
     "How should I trim my mustache with this beard?",
@@ -366,7 +415,7 @@ async function run() {
 
   const barberScriptReply = buildDeterministicStylistFallback("Write exact instructions for my barber", richCtx);
   assert.ok(Boolean(barberScriptReply.suggestedCardDraft?.barberBlueprint?.readThisToBarber));
-  console.log("  PASS [7] v3 Multi-turn Stylist memory, jawline coaching & barber blueprint draft verified");
+  console.log("  PASS [7] v3 Multi-turn Stylist memory, ranking precedence & barber blueprint draft verified");
 
   console.log("\nAll 7 Enterprise v2 & Stylist v3 test suites passed!");
 }

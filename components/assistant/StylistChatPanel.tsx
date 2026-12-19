@@ -270,10 +270,13 @@ export function StylistChatPanel({
                       {msg.recommendedStyleSlugs.map((slug) => {
                         const styleItem = referencedStylesMap[slug];
                         if (!styleItem) {
+                          const isBeardSlug = /(beard|stubble|goatee|mustache|balbo|van-dyke)/i.test(slug);
                           return (
                             <Link
                               key={slug}
-                              href={`/catalogue/hairstyles?q=${encodeURIComponent(slug.replace(/-/g, " "))}`}
+                              href={`${isBeardSlug ? "/catalogue/beards" : "/catalogue/hairstyles"}?q=${encodeURIComponent(
+                                slug.replace(/-/g, " ")
+                              )}`}
                               className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-2.5 py-1 text-[11px] font-semibold text-[#20211F] hover:border-[#B69A70]"
                             >
                               {slug.replace(/-/g, " ")}

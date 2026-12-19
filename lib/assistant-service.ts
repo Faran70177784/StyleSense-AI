@@ -114,7 +114,7 @@ function defaultDeps(): AssistantServiceDeps {
         ? await Promise.all([
             FaceAnalysis.findOne({ sessionId: targetSessionId, userId }).lean(),
             HairAnalysis.findOne({ sessionId: targetSessionId, userId }).lean(),
-            Recommendation.findOne({ sessionId: targetSessionId, userId, type: "hairstyle" })
+            Recommendation.findOne({ sessionId: targetSessionId, userId, recommendationType: "hairstyle" })
               .populate("items.styleId")
               .lean(),
           ])
@@ -126,15 +126,19 @@ function defaultDeps(): AssistantServiceDeps {
 
       const preferredCategories =
         genderFocus === "womens"
-          ? ["women_hair"]
+          ? ["women_hair", "men_hair", "beard"]
           : genderFocus === "mens"
-          ? ["men_hair", "beard"]
+          ? ["men_hair", "beard", "women_hair"]
           : ["men_hair", "women_hair", "beard"];
 
-      const prioritizedStyles = [
-        ...allStyles.filter((s) => preferredCategories.includes(s.category)),
-        ...allStyles.filter((s) => !preferredCategories.includes(s.category)),
-      ];
+      const prioritizedStyles = allStyles.slice().sort((a, b) => {
+        const ai = preferredCategories.indexOf(a.category);
+        const bi = preferredCategories.indexOf(b.category);
+        const rankA = ai === -1 ? 99 : ai;
+        const rankB = bi === -1 ? 99 : bi;
+        if (rankA !== rankB) return rankA - rankB;
+        return a.name.localeCompare(b.name);
+      });
 
       const topRecommendations = (recDoc?.items ?? [])
         .slice()
@@ -285,11 +289,36 @@ export async function executeAssistantGet(
     deps.buildContext(authUser.id),
   ]);
 
+  const slugSet = new Set<string>(context.topRecommendations.map((r) => r.slug));
+  for (const t of threads) {
+    const msgs = Array.isArray((t as { messages?: unknown }).messages)
+      ? ((t as { messages: Array<{ recommendedStyleSlugs?: unknown }> }).messages)
+      : [];
+    for (const m of msgs) {
+      if (Array.isArray(m.recommendedStyleSlugs)) {
+        for (const s of m.recommendedStyleSlugs) {
+          if (typeof s === "string") slugSet.add(s);
+        }
+      }
+    }
+  }
+
+  const referencedStyles = context.catalogueStyles
+    .filter((s) => slugSet.has(s.slug))
+    .map((s) => ({
+      ...s,
+      barberBlueprint: buildBarberExecutionBlueprint(
+        { name: s.name, category: s.category, barberSpec: s.barberSpec },
+        { faceShape: context.faceShape }
+      ),
+    }));
+
   return {
     status: 200,
     body: {
       threads,
       quota,
+      referencedStyles,
       profileSummary: {
         latestSessionId: context.latestSessionId ?? null,
         faceShape: context.faceShape,

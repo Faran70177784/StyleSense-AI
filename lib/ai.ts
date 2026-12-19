@@ -493,12 +493,15 @@ export function buildDeterministicStylistFallback(
   const textureLabel =
     context.hairTexture && context.hairTexture !== "unknown" ? context.hairTexture : "natural";
 
+  const bySlug = new Map(context.catalogueStyles.map((c) => [c.slug, c]));
+  const rankedMatches = context.topRecommendations
+    .map((r) => bySlug.get(r.slug))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s));
+  const hairstylesFirst = context.catalogueStyles.filter((c) => c.category !== "beard");
   const topTwo =
-    context.topRecommendations.length > 0
-      ? context.catalogueStyles.filter((c) =>
-          context.topRecommendations.some((r) => r.slug === c.slug)
-        )
-      : context.catalogueStyles.slice(0, 2);
+    rankedMatches.length > 0
+      ? rankedMatches.slice(0, 2)
+      : (hairstylesFirst.length >= 2 ? hairstylesFirst : context.catalogueStyles).slice(0, 2);
 
   const primary = topTwo[0] ?? context.catalogueStyles[0];
   const secondary = topTwo[1] ?? context.catalogueStyles[1];
@@ -516,8 +519,13 @@ export function buildDeterministicStylistFallback(
   const turnNote = history.length > 0 ? " Continuing from our earlier styling notes: " : "";
 
   if ((q.includes("suit") || q.includes("why")) && primary) {
+    const isBeardPrimary =
+      primary.category === "beard" || primary.barberSpec.topStyle.toLowerCase().startsWith("n/a");
+    const fitSentence = isBeardPrimary
+      ? `tailors cheekline geometry (${primary.barberSpec.sideStyle.toLowerCase()}) and chin weight while ${primary.barberSpec.fadeType.toLowerCase()} keeps jawline bulk controlled`
+      : `because ${primary.barberSpec.topStyle.toLowerCase()} balances crown proportion while ${primary.barberSpec.sideStyle.toLowerCase()} prevents unwanted width at the temples`;
     return {
-      reply: `${turnNote}${primary.name} suits your ${shapeLabel}${ratioNote} because ${primary.barberSpec.topStyle.toLowerCase()} balances crown proportion while ${primary.barberSpec.sideStyle.toLowerCase()} prevents unwanted width at the temples. With ${textureLabel} hair at ${context.maintenanceLevel} upkeep, it naturally settles into shape with minimal product.`,
+      reply: `${turnNote}${primary.name} suits your ${shapeLabel}${ratioNote} ${fitSentence}. With ${textureLabel} hair at ${context.maintenanceLevel} upkeep, it settles cleanly into shape with minimal product.`,
       recommendedStyleSlugs: pickedSlugs,
       actionableSteps: [
         `Proportion fit: ${primary.barberSpec.topLength} works harmoniously with your ${shapeLabel}`,

@@ -362,6 +362,13 @@ export function buildStyleDecisionSummary(
 
   const colorTone = inferColorGuidance(profile.currentColor);
 
+  const textureReason =
+    !profile.hairTexture || profile.hairTexture === "unknown"
+      ? `Supports adaptable styling with ${densityLabel} hair density around ${spec.topLength} on top (confirm hair texture for refined texture weighting).`
+      : (ranked.scoreBreakdown.hairTexture ?? 0) >= 18
+      ? `Works naturally with your ${textureLabel} texture and ${densityLabel} hair density for controlled shape using ${spec.topLength} on top.`
+      : `Can be adapted to your ${textureLabel} texture and ${densityLabel} density using sea-salt spray or curl-enhancing cream with textured point-cutting at ${spec.topLength}.`;
+
   const whyThisSuitsYou: string[] = [
     ratios?.lengthToWidth
       ? `Balances your ${shapeLabel} face profile (${ratios.lengthToWidth.toFixed(2)} length-to-width ratio) by placing volume cleanly on the ${style.category === "beard" ? "lower jaw" : "crown"} without widening cheeks.`
@@ -369,7 +376,7 @@ export function buildStyleDecisionSummary(
     ratios?.foreheadToJaw
       ? `Forehead-to-jaw proportion (${ratios.foreheadToJaw.toFixed(2)}) pairs naturally with ${spec.sideStyle.toLowerCase()} and ${spec.fadeType.toLowerCase()} contour.`
       : `Side framing (${spec.sideStyle.toLowerCase()}) keeps temple corners crisp from front and side angles.`,
-    `Works with your ${textureLabel} texture and ${densityLabel} hair density for controlled shape using ${spec.topLength} on top.`,
+    textureReason,
     `Aligned with your ${profile.maintenanceLevel}-maintenance routine (${spec.stylingInstructions.split(".")[0]}).`,
   ];
 
