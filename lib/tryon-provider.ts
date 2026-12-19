@@ -21,6 +21,8 @@ export type TryOnProviderName =
 export interface TryOnEditInput {
   imageBuffer: Buffer;
   mimeType: "image/jpeg" | "image/png";
+  referenceImageBuffer?: Buffer;
+  referenceMimeType?: "image/jpeg" | "image/png";
   prompt: string;
   width?: number;
   height?: number;
@@ -138,6 +140,13 @@ export class CloudflareFlux2Klein4BProvider implements TryOnProvider {
       const ext = input.mimeType === "image/png" ? "png" : "jpg";
       const blob = new Blob([new Uint8Array(input.imageBuffer)], { type: input.mimeType });
       form.append("input_image_0", blob, `portrait.${ext}`);
+
+      if (input.referenceImageBuffer && input.referenceImageBuffer.length > 0) {
+        const refMime = input.referenceMimeType ?? "image/jpeg";
+        const refExt = refMime === "image/png" ? "png" : "jpg";
+        const refBlob = new Blob([new Uint8Array(input.referenceImageBuffer)], { type: refMime });
+        form.append("input_image_1", refBlob, `celebrity-reference.${refExt}`);
+      }
 
       const res = await fetch(url, {
         method: "POST",

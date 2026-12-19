@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Scale,
   Sparkles,
+  Star,
   Wand2,
   X,
 } from "lucide-react";
@@ -59,6 +60,15 @@ interface RecItem {
   barberBlueprint?: IBarberExecutionBlueprint;
 }
 
+interface MatchedCelebrityCard {
+  slug: string;
+  name: string;
+  imageUrl: string;
+  hairStyleName: string;
+  beardStyle: string;
+  matchScore: number | null;
+}
+
 export default function RecommendationsPage() {
   const params = useParams<{ id: string }>();
   const sessionId = params.id;
@@ -68,6 +78,7 @@ export default function RecommendationsPage() {
   const [faceCoach, setFaceCoach] = useState<IFaceEnhancementCoach | null>(null);
   const [hairRecs, setHairRecs] = useState<RecItem[]>([]);
   const [beardRecs, setBeardRecs] = useState<RecItem[]>([]);
+  const [matchedCelebrities, setMatchedCelebrities] = useState<MatchedCelebrityCard[]>([]);
   const [explanationSource, setExplanationSource] = useState("");
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -92,6 +103,20 @@ export default function RecommendationsPage() {
       setProfileSummary(hairData.profile || null);
       setFaceCoach(hairData.faceEnhancementCoach || null);
       setExplanationSource(hairData.explanationSource || "deterministic_fallback");
+
+      if (hairData.profile?.faceShape) {
+        const celebGender = targetCat === "women_hair" ? "womens" : "mens";
+        fetch(
+          `/api/celebrities?faceShape=${encodeURIComponent(hairData.profile.faceShape)}&genderFocus=${celebGender}`
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .then((cData) => {
+            if (cData?.celebrities) {
+              setMatchedCelebrities(cData.celebrities.slice(0, 4));
+            }
+          })
+          .catch(() => {});
+      }
 
       if (targetCat === "men_hair") {
         const topHairId = hairData.items?.[0]?.styleId;
@@ -586,6 +611,71 @@ export default function RecommendationsPage() {
                       </Link>
                     </div>
                   </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {matchedCelebrities.length > 0 && (
+            <section className="space-y-4 rounded-3xl border border-[#E7E3DA] bg-[#1E1F1C] p-6 text-[#F7F5F0] shadow-xs">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D7BE96]">
+                    <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                    Celebrity Lookbook Match
+                  </p>
+                  <h2 className="font-display mt-1 text-2xl font-semibold text-white">
+                    Celebrities With Your{" "}
+                    <span className="capitalize">{profileSummary?.faceShape}</span> Face Shape
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#C9C5BC]">
+                    Preview any celebrity&apos;s exact haircut &amp; beard on your own face with
+                    multi-reference AI Virtual Try-On.
+                  </p>
+                </div>
+                <Link
+                  href="/celebrities"
+                  className="rounded-full border border-[#B69A70]/50 px-4 py-1.5 text-xs font-semibold text-[#E5CFA9] transition hover:bg-[#B69A70]/15"
+                >
+                  Explore All 20 Looks →
+                </Link>
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                {matchedCelebrities.map((celeb) => (
+                  <div
+                    key={celeb.slug}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-[#353730] bg-[#262823]"
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#181917]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={celeb.imageUrl}
+                        alt={`${celeb.name} — ${celeb.hairStyleName}`}
+                        className="h-full w-full object-cover object-top"
+                      />
+                      {celeb.matchScore !== null && (
+                        <span className="absolute left-2.5 top-2.5 rounded-full bg-[#1E1F1C]/90 px-2 py-0.5 text-[10px] font-semibold text-[#E5CFA9] ring-1 ring-[#B69A70]/50">
+                          {celeb.matchScore}% Match
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col p-3.5">
+                      <h3 className="font-display text-base font-semibold text-white">
+                        {celeb.name}
+                      </h3>
+                      <p className="mt-0.5 line-clamp-1 text-xs text-[#C9C5BC]">
+                        {celeb.hairStyleName}
+                      </p>
+                      <Link
+                        href={`/tryon/${sessionId}?celebrity=${encodeURIComponent(celeb.slug)}`}
+                        className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#B69A70] px-3 py-2 text-xs font-semibold text-[#1E1F1C] transition hover:bg-[#C8AE86]"
+                      >
+                        <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Try On Me
+                      </Link>
+                    </div>
+                  </div>
                 ))}
               </div>
             </section>

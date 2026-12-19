@@ -142,6 +142,56 @@ export function buildIdentityPreservingTryOnPrompt(input: TryOnPromptInput): str
   );
 }
 
+export interface CelebrityTransferPromptInput {
+  celebrityName: string;
+  hairStyleName: string;
+  hairLengthSize: string;
+  hairSilhouette: string;
+  beardStyle: string;
+  mustacheStyle: string;
+  hairColorTone?: string | null;
+  targetColorName?: string | null;
+  faceShape?: string | null;
+  customNotes?: string | null;
+}
+
+/**
+ * Multi-reference FLUX.2 Klein 4B prompt transferring ONLY the hairstyle, hair length/silhouette,
+ * beard, and mustache from input_image_1 onto the exact identity of input_image_0.
+ */
+export function buildCelebrityTransferTryOnPrompt(input: CelebrityTransferPromptInput): string {
+  const hasBeard =
+    input.beardStyle &&
+    !/not applicable|clean-shaven/i.test(input.beardStyle);
+  const facialHairClause = hasBeard
+    ? `and transfer the exact facial hair styling (${input.beardStyle}, ${input.mustacheStyle}) from the style reference image (input_image_1)`
+    : /clean-shaven/i.test(input.beardStyle)
+    ? `with a clean-shaven jawline and upper lip matching the style reference image (input_image_1)`
+    : `keeping the face clean and natural without adding facial hair`;
+
+  const normalizedColor = input.targetColorName?.trim().toLowerCase() ?? "";
+  const isPreserve =
+    !normalizedColor ||
+    normalizedColor === "natural" ||
+    normalizedColor.includes("preserve") ||
+    normalizedColor.startsWith("keep natural");
+  const toneClause = !isPreserve
+    ? ` Apply ${input.targetColorName!.trim()} hair color tone with natural highlights.`
+    : input.hairColorTone
+    ? ` Harmonize hair color tone naturally toward ${input.hairColorTone} while respecting the subject's natural complexion.`
+    : "";
+
+  const notesClause = input.customNotes?.trim() ? ` Barber notes: ${input.customNotes.trim()}.` : "";
+
+  return (
+    `A crisp, photorealistic portrait of the exact person in the first photo (input_image_0), keeping 100% of their exact facial identity, ` +
+    `eyes, nose, bone structure, expression, skin tone, clothing, background, and lighting. ` +
+    `Transfer ONLY the exact hairstyle (${input.hairStyleName}: ${input.hairLengthSize}, ${input.hairSilhouette}) ` +
+    `${facialHairClause} inspired by ${input.celebrityName}'s grooming style in the second reference photo (input_image_1).` +
+    `${toneClause} Seamless hairline, temple taper, sideburn, and jawline blending with natural salon photography realism.${notesClause}`
+  );
+}
+
 export const ASSISTANT_PROMPT_VERSION = "stylist-chat-v2.0";
 export const ASSISTANT_MAX_TOKENS = 750;
 

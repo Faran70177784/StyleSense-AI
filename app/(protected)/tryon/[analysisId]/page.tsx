@@ -13,11 +13,15 @@ import {
   Download,
   Info,
   Loader2,
+  MessageSquareQuote,
   Palette,
   RotateCcw,
+  Scissors,
   ShieldCheck,
   Sparkles,
+  Star,
   Wand2,
+  X,
 } from "lucide-react";
 import { buildBarberExecutionBlueprint } from "@/lib/recommender";
 import { BeforeAfterSlider } from "@/components/tryon/BeforeAfterSlider";
@@ -97,12 +101,41 @@ interface CachedHairMask {
   maskH: number;
 }
 
+interface CelebrityTryOnRef {
+  slug: string;
+  name: string;
+  genderFocus: "mens" | "womens" | "all";
+  imageUrl: string;
+  imageAttribution: {
+    author: string;
+    license: string;
+    sourceUrl: string;
+  };
+  hairStyleName: string;
+  hairLengthSize: string;
+  hairSilhouette: string;
+  beardStyle: string;
+  mustacheStyle: string;
+  hairColorTone: string;
+  barberBlueprint: {
+    clipperGuards: string;
+    topScissorTechnique: string;
+    hairlineNapeDetails: string;
+    beardMustacheTrim: string;
+    stylingProducts: string;
+    readThisToBarber: string;
+  };
+}
+
 interface GeneratedResultMeta {
   tryOnJobId?: string;
   hairstyleId?: string;
   hairstyleName: string;
   beardId?: string | null;
   beardName: string;
+  celebritySlug?: string | null;
+  celebrityName?: string | null;
+  multiReference?: boolean;
   toneName?: string;
   effectSummary?: string;
   isLiveGenerative: boolean;
@@ -163,6 +196,7 @@ export default function VirtualTryOnPage() {
   const searchParams = useSearchParams();
   const analysisId = params.analysisId;
   const initialStyleId = searchParams.get("styleId") || "";
+  const initialCelebritySlug = searchParams.get("celebrity") || "";
   const compareQuery = searchParams.get("compare") === "1";
   const lookAQuery = searchParams.get("lookA") || "";
   const lookBQuery = searchParams.get("lookB") || "";
@@ -189,6 +223,7 @@ export default function VirtualTryOnPage() {
   const [sessionData, setSessionData] = useState<SessionDetailsPayload | null>(null);
   const [styles, setStyles] = useState<CatalogueStyleItem[]>([]);
   const [capabilities, setCapabilities] = useState<TryOnCapabilitiesPayload | null>(null);
+  const [activeCelebrity, setActiveCelebrity] = useState<CelebrityTryOnRef | null>(null);
 
   const [selectedHairstyleId, setSelectedHairstyleId] = useState(initialStyleId);
   const [selectedBeardId, setSelectedBeardId] = useState("clean_shaven");
@@ -217,10 +252,13 @@ export default function VirtualTryOnPage() {
     let active = true;
     async function loadWorkspace() {
       try {
-        const [sessionRes, catRes, capRes] = await Promise.all([
+        const [sessionRes, catRes, capRes, celebRes] = await Promise.all([
           fetch(`/api/analysis/${encodeURIComponent(analysisId)}`),
           fetch("/api/catalogue"),
           fetch(`/api/tryon/capabilities?sessionId=${encodeURIComponent(analysisId)}`),
+          initialCelebritySlug
+            ? fetch(`/api/celebrities?slug=${encodeURIComponent(initialCelebritySlug)}`)
+            : Promise.resolve(null),
         ]);
 
         const sessionJson = await sessionRes.json();
@@ -228,6 +266,7 @@ export default function VirtualTryOnPage() {
 
         const catJson = catRes.ok ? await catRes.json() : { styles: [] };
         const capJson = capRes.ok ? await capRes.json() : null;
+        const celebJson = celebRes && celebRes.ok ? await celebRes.json() : null;
 
         if (!active) return;
 
@@ -238,6 +277,9 @@ export default function VirtualTryOnPage() {
         setSourceUrl(sessionJson.session?.sourceImageUrl ?? null);
         setStyles(loadedStyles);
         if (capJson) setCapabilities(capJson);
+        if (celebJson?.celebrities?.[0]) {
+          setActiveCelebrity(celebJson.celebrities[0]);
+        }
 
         const hairOptions = loadedStyles.filter((s) => s.category !== "beard");
         const beardOptions = loadedStyles.filter((s) => s.category === "beard");
@@ -284,7 +326,7 @@ export default function VirtualTryOnPage() {
     return () => {
       active = false;
     };
-  }, [analysisId, initialStyleId, lookAQuery, lookBQuery]);
+  }, [analysisId, initialStyleId, initialCelebritySlug, lookAQuery, lookBQuery]);
 
   // Animate the 4-step generation stepper while processing is active
   useEffect(() => {
@@ -682,14 +724,18 @@ export default function VirtualTryOnPage() {
   }
 
   async function runGenerativeTryOn() {
-    if (!sourceUrl || !selectedHairstyle) return;
+    if (!sourceUrl || (!selectedHairstyle && !activeCelebrity)) return;
     setProcessing(true);
     setError("");
     setNotice("");
     setLookbookSavedId(null);
 
     try {
-      setStatusLabel("Preparing resized portrait (<= 512px) for secure generation...");
+      setStatusLabel(
+        activeCelebrity
+          ? `Preparing multi-reference transfer (${activeCelebrity.name}) <= 512px...`
+          : "Preparing resized portrait (<= 512px) for secure generation..."
+      );
       const img = new Image();
       img.crossOrigin = "anonymous";
       await new Promise<void>((resolve, reject) => {
@@ -714,8 +760,9 @@ export default function VirtualTryOnPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           analysisId,
-          hairstyleId: selectedHairstyle._id,
-          beardId: selectedBeardId,
+          hairstyleId: activeCelebrity ? undefined : selectedHairstyle?._id,
+          celebritySlug: activeCelebrity ? activeCelebrity.slug : undefined,
+          beardId: activeCelebrity ? undefined : selectedBeardId,
           lookSlot: compareMode ? activeSlot : undefined,
           targetColorName: activeToneName,
           customNotes: customNotes.trim() || undefined,
@@ -736,13 +783,20 @@ export default function VirtualTryOnPage() {
         throw new Error(data.error || "Generative try-on failed.");
       }
 
-      const effectSummary = buildLookEffectSummary(selectedHairstyle, data.beardName || selectedBeardName);
+      const effectSummary = activeCelebrity
+        ? `Multi-reference celebrity transfer from ${activeCelebrity.name} (${activeCelebrity.hairStyleName}${activeCelebrity.beardStyle !== "N/A" ? ` + ${activeCelebrity.beardStyle}` : ""}).`
+        : selectedHairstyle
+        ? buildLookEffectSummary(selectedHairstyle, data.beardName || selectedBeardName)
+        : undefined;
       const metaObj: GeneratedResultMeta = {
         tryOnJobId: data.tryOnId,
-        hairstyleId: selectedHairstyle._id,
+        hairstyleId: activeCelebrity ? undefined : selectedHairstyle?._id,
         hairstyleName: data.hairstyleName,
-        beardId: selectedBeard?._id ?? null,
+        beardId: activeCelebrity ? null : selectedBeard?._id ?? null,
         beardName: data.beardName,
+        celebritySlug: data.celebritySlug ?? activeCelebrity?.slug ?? null,
+        celebrityName: data.celebrityName ?? activeCelebrity?.name ?? null,
+        multiReference: Boolean(data.multiReference),
         toneName: activeToneName,
         effectSummary,
         isLiveGenerative: true,
@@ -757,14 +811,37 @@ export default function VirtualTryOnPage() {
         [activeSlot]: {
           url: data.resultImageUrl,
           meta: metaObj,
-          barberSpec: {
-            ...selectedHairstyle.barberSpec,
-            beardDetails: selectedBeard
-              ? `${selectedBeard.name}: ${selectedBeard.barberSpec.beardDetails || selectedBeard.barberSpec.topStyle}`
-              : "Clean-Shaven jawline",
-          },
-          referenceImageUrl: selectedHairstyle.referenceImageUrl,
-          maintenanceLevel: selectedHairstyle.maintenanceLevel,
+          barberSpec: activeCelebrity
+            ? {
+                topStyle: activeCelebrity.hairSilhouette,
+                topLength: activeCelebrity.hairLengthSize,
+                sideStyle: activeCelebrity.barberBlueprint.clipperGuards,
+                fadeType: activeCelebrity.barberBlueprint.hairlineNapeDetails,
+                backStyle: activeCelebrity.barberBlueprint.hairlineNapeDetails,
+                beardDetails:
+                  activeCelebrity.beardStyle !== "N/A"
+                    ? `${activeCelebrity.beardStyle} · ${activeCelebrity.barberBlueprint.beardMustacheTrim}`
+                    : undefined,
+                stylingInstructions: activeCelebrity.barberBlueprint.stylingProducts,
+              }
+            : {
+                ...(selectedHairstyle?.barberSpec ?? {
+                  topStyle: data.hairstyleName,
+                  topLength: "Medium",
+                  sideStyle: "Tapered",
+                  fadeType: "Natural taper",
+                  backStyle: "Tapered neckline",
+                  stylingInstructions: "Matte clay",
+                }),
+                beardDetails: selectedBeard
+                  ? `${selectedBeard.name}: ${selectedBeard.barberSpec.beardDetails || selectedBeard.barberSpec.topStyle}`
+                  : "Clean-Shaven jawline",
+              },
+          referenceImageUrl:
+            activeCelebrity?.imageUrl ??
+            selectedHairstyle?.referenceImageUrl ??
+            "/images/placeholders/men-hair-placeholder.svg",
+          maintenanceLevel: selectedHairstyle?.maintenanceLevel ?? "medium",
         },
       }));
       if (compareMode) {
@@ -785,7 +862,8 @@ export default function VirtualTryOnPage() {
   }
 
   async function handleSaveToLookbook() {
-    if (!resultUrl || !selectedHairstyle || !resultMeta) return;
+    if (!resultUrl || !resultMeta) return;
+    if (!resultMeta.tryOnJobId && !selectedHairstyle) return;
     setSavingLookbook(true);
     setError("");
     try {
@@ -800,8 +878,8 @@ export default function VirtualTryOnPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           analysisId,
-          hairstyleId: selectedHairstyle._id,
-          beardId: selectedBeardId,
+          hairstyleId: resultMeta.celebritySlug ? undefined : selectedHairstyle?._id,
+          beardId: resultMeta.celebritySlug ? undefined : selectedBeardId,
           tryOnJobId: resultMeta.tryOnJobId,
           provider: resultMeta.provider,
           modelUsed: resultMeta.modelUsed,
@@ -823,6 +901,39 @@ export default function VirtualTryOnPage() {
   }
 
   function openLinkedBarberCard() {
+    if (activeCelebrity) {
+      setActiveBarberCard({
+        name: `${activeCelebrity.name} — ${activeCelebrity.hairStyleName}`,
+        category: activeCelebrity.genderFocus === "womens" ? "women_hair" : "men_hair",
+        referenceImageUrl: activeCelebrity.imageUrl,
+        maintenanceLevel: "medium",
+        confirmedFaceShape: sessionData?.session?.confirmedFaceShape,
+        hairColorTone: activeCelebrity.hairColorTone,
+        sessionId: analysisId,
+        tryOnJobId: resultMeta?.tryOnJobId ?? null,
+        tryOnPreviewUrl: resultUrl && resultUrl.length < 250000 ? resultUrl : null,
+        barberSpec: {
+          topStyle: activeCelebrity.hairSilhouette,
+          topLength: activeCelebrity.hairLengthSize,
+          sideStyle: activeCelebrity.barberBlueprint.clipperGuards,
+          fadeType: activeCelebrity.barberBlueprint.hairlineNapeDetails,
+          backStyle: activeCelebrity.barberBlueprint.hairlineNapeDetails,
+          beardDetails:
+            activeCelebrity.beardStyle !== "N/A"
+              ? `${activeCelebrity.beardStyle} · ${activeCelebrity.barberBlueprint.beardMustacheTrim}`
+              : undefined,
+          stylingInstructions: activeCelebrity.barberBlueprint.stylingProducts,
+        },
+        barberBlueprint: {
+          clipperGuardProgression: activeCelebrity.barberBlueprint.clipperGuards,
+          topScissorTechnique: activeCelebrity.barberBlueprint.topScissorTechnique,
+          hairlineAndNape: activeCelebrity.barberBlueprint.hairlineNapeDetails,
+          beardAndMustacheTrim: activeCelebrity.barberBlueprint.beardMustacheTrim,
+          readThisToBarber: activeCelebrity.barberBlueprint.readThisToBarber,
+        },
+      });
+      return;
+    }
     if (!selectedHairstyle) return;
     openSlotBarberCard({
       hairstyleName: selectedHairstyle.name,
@@ -1314,7 +1425,7 @@ export default function VirtualTryOnPage() {
                   <div className="flex items-center gap-2">
                     <Wand2 className="h-4 w-4 text-[#737A66]" aria-hidden="true" />
                     <h2 className="font-display text-lg font-semibold text-[#20211F]">
-                      Confirm Your Desired Look
+                      {activeCelebrity ? "Celebrity Reference Transfer" : "Confirm Your Desired Look"}
                     </h2>
                   </div>
                   <span
@@ -1324,9 +1435,61 @@ export default function VirtualTryOnPage() {
                         : "bg-[#B69A70]/20 text-[#20211F]"
                     }`}
                   >
-                    {capabilities?.providerConfigured ? "FLUX.2 AI Primary" : "Colour Tint Fallback"}
+                    {capabilities?.providerConfigured
+                      ? activeCelebrity
+                        ? "Multi-Ref FLUX.2"
+                        : "FLUX.2 AI Primary"
+                      : "Colour Tint Fallback"}
                   </span>
                 </div>
+
+                {activeCelebrity && (
+                  <div className="space-y-3 rounded-2xl border border-[#B69A70]/60 bg-[#1E1F1C] p-4 text-[#F7F5F0]">
+                    <div className="flex items-start gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={activeCelebrity.imageUrl}
+                        alt={activeCelebrity.name}
+                        className="h-16 w-16 shrink-0 rounded-xl border border-[#44463E] object-cover object-top"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#B69A70]/20 px-2 py-0.5 text-[10px] font-semibold text-[#E5CFA9]">
+                            <Star className="h-3 w-3" aria-hidden="true" />
+                            Reference Image 2 (FLUX.2)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveCelebrity(null)}
+                            aria-label="Exit celebrity reference mode"
+                            className="rounded-full p-1 text-[#C9C5BC] hover:bg-white/10 hover:text-white"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <p className="mt-1 truncate font-display text-base font-semibold text-white">
+                          {activeCelebrity.name}
+                        </p>
+                        <p className="truncate text-xs text-[#C9C5BC]">
+                          {activeCelebrity.hairStyleName}
+                          {activeCelebrity.beardStyle !== "N/A"
+                            ? ` · ${activeCelebrity.beardStyle}`
+                            : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-[#C9C5BC]">
+                      Sends your portrait (<code className="text-[#E5CFA9]">input_image_0</code>) +{" "}
+                      {activeCelebrity.name}&apos;s portrait (
+                      <code className="text-[#E5CFA9]">input_image_1</code>) to transfer only hair
+                      &amp; facial hair while keeping your exact face identity.
+                    </p>
+                    <p className="text-[10px] text-[#A9A69D]">
+                      Photo: {activeCelebrity.imageAttribution.author} ·{" "}
+                      {activeCelebrity.imageAttribution.license}
+                    </p>
+                  </div>
+                )}
 
                 {compareMode && (
                   <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-1.5">
@@ -1557,7 +1720,7 @@ export default function VirtualTryOnPage() {
                         disabled={
                           processing ||
                           !sourceUrl ||
-                          !selectedHairstyle ||
+                          (!selectedHairstyle && !activeCelebrity) ||
                           !capabilities.hasExternalConsentForSession
                         }
                         onClick={runGenerativeTryOn}
@@ -1567,7 +1730,9 @@ export default function VirtualTryOnPage() {
                           <Loader2 className="h-4 w-4 animate-spin text-[#B69A70]" aria-hidden="true" />
                         )}
                         <Sparkles className="h-4 w-4 text-[#B69A70]" aria-hidden="true" />
-                        Generate AI Hairstyle &amp; Beard Preview
+                        {activeCelebrity
+                          ? `Generate ${activeCelebrity.name} Look (FLUX.2)`
+                          : "Generate AI Hairstyle & Beard Preview"}
                       </button>
                       <button
                         type="button"
@@ -1694,6 +1859,64 @@ export default function VirtualTryOnPage() {
               actual results depend on natural hair density, texture, and growth patterns.
             </p>
           </div>
+
+          {activeCelebrity && (
+            <div className="space-y-3 rounded-3xl border border-[#E7E3DA] bg-white p-5 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Scissors className="h-4 w-4 text-[#565C4B]" aria-hidden="true" />
+                  <h3 className="font-display text-base font-semibold text-[#20211F]">
+                    {activeCelebrity.name} Barber Cutting Guide
+                  </h3>
+                </div>
+                <span className="rounded-full bg-[#F7F5F0] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#565C4B]">
+                  Blueprint
+                </span>
+              </div>
+
+              <dl className="space-y-2 text-xs text-[#4E4E48]">
+                <div>
+                  <dt className="font-semibold text-[#20211F]">Clipper Guards / Sides</dt>
+                  <dd>{activeCelebrity.barberBlueprint.clipperGuards}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#20211F]">Top Scissor Technique</dt>
+                  <dd>{activeCelebrity.barberBlueprint.topScissorTechnique}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#20211F]">Hairline &amp; Nape</dt>
+                  <dd>{activeCelebrity.barberBlueprint.hairlineNapeDetails}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#20211F]">Beard / Finishing</dt>
+                  <dd>{activeCelebrity.barberBlueprint.beardMustacheTrim}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#20211F]">Styling Products</dt>
+                  <dd>{activeCelebrity.barberBlueprint.stylingProducts}</dd>
+                </div>
+              </dl>
+
+              <div className="rounded-xl border border-[#B69A70]/40 bg-[#F7F3EA] p-3 text-xs">
+                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#6C5839]">
+                  <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
+                  Read This to Your Barber
+                </p>
+                <p className="mt-1 italic leading-relaxed text-[#20211F]">
+                  &ldquo;{activeCelebrity.barberBlueprint.readThisToBarber}&rdquo;
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={openLinkedBarberCard}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#242521] px-4 py-2.5 text-xs font-semibold text-[#F7F5F0] transition hover:bg-[#2F312B]"
+              >
+                <ClipboardList className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
+                Save / Print / QR-Share Celebrity Barber Card
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

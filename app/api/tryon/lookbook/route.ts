@@ -76,6 +76,8 @@ export async function GET() {
         analysisId: sid ?? "",
         hairstyleId: targetStyleId ?? "",
         hairstyleName: job.hairstyleName || hairStyle?.name || "Custom Look",
+        celebritySlug: job.celebritySlug ?? null,
+        celebrityName: job.celebrityName ?? null,
         beardId: job.beardId?.toString() ?? null,
         beardName: job.beardName || beardStyle?.name || "Clean-Shaven",
         customNotes: job.customNotes || "",
@@ -204,6 +206,13 @@ export async function POST(req: Request) {
           savedToLookbook: true,
         },
         { status: 200 }
+      );
+    }
+
+    if (!hairstyleId) {
+      return NextResponse.json(
+        { error: "hairstyleId is required when tryOnJobId is not provided.", code: "VALIDATION_ERROR" },
+        { status: 400 }
       );
     }
 

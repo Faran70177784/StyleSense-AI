@@ -16,6 +16,7 @@ import {
   MessageSquareText,
   CalendarCheck2,
   Search,
+  Star,
 } from "lucide-react";
 import { StylistDrawer } from "@/components/assistant/StylistDrawer";
 import { CommandPalette } from "@/components/ui/CommandPalette";
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/analyze", label: "Analyze", icon: Camera },
+  { href: "/celebrities", label: "Celebrity Looks", icon: Star },
   { href: "/assistant", label: "AI Stylist", icon: MessageSquareText },
   { href: "/routine", label: "Routine", icon: CalendarCheck2 },
   { href: "/catalogue/hairstyles", label: "Catalogue", icon: Scissors },

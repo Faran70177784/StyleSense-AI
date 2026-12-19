@@ -20,3 +20,9 @@ export {
   type ICardDraftSuggestion,
 } from "./AssistantThread";
 export { RoutineLog, type IRoutineLog, type IRoutineStep } from "./RoutineLog";
+export {
+  CelebrityLook,
+  type ICelebrityLook,
+  type ICelebrityAttribution,
+  type ICelebrityBarberBlueprint,
+} from "./CelebrityLook";

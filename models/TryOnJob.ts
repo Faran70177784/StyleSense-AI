@@ -19,6 +19,8 @@ export interface ITryOnJob extends Document {
   customNotes?: string;
   lookSlot?: "A" | "B";
   targetColorName?: string;
+  celebritySlug?: string;
+  celebrityName?: string;
   tryOnType: "hair_color" | "hairstyle" | "beard" | "hairstyle_beard";
   parameters: {
     targetColorHex?: string;
@@ -55,6 +57,8 @@ const TryOnJobSchema = new Schema<ITryOnJob>(
     customNotes: { type: String, trim: true, maxlength: 240 },
     lookSlot: { type: String, enum: ["A", "B"] },
     targetColorName: { type: String, trim: true, maxlength: 80 },
+    celebritySlug: { type: String, trim: true, maxlength: 80 },
+    celebrityName: { type: String, trim: true, maxlength: 120 },
     tryOnType: {
       type: String,
       enum: ["hair_color", "hairstyle", "beard", "hairstyle_beard"],
