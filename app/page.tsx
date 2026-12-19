@@ -122,7 +122,7 @@ export default function LandingPage() {
                 <span>Your Face. Your Style. Your Confidence.</span>
               </div>
 
-              <h1 className="font-display mt-5 text-4xl font-semibold tracking-tight text-[#20211F] sm:text-5xl lg:text-[3.6rem] lg:leading-[1.06]">
+              <h1 className="font-display mt-5 text-4xl font-semibold tracking-tight text-[#20211F] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.08]">
                 Your Best Look Starts With{" "}
                 <span className="italic text-[#565C4B]">Real Facial Geometry.</span>
               </h1>
