@@ -165,6 +165,9 @@ function defaultDeps(): AssistantServiceDeps {
       return {
         latestSessionId: targetSessionId ?? null,
         faceShape,
+        faceConfidencePct: face?.confidencePct ?? null,
+        secondaryFaceShape: face?.secondaryFaceShape ?? null,
+        secondaryConfidencePct: face?.secondaryConfidencePct ?? null,
         faceRatios: face?.ratios
           ? {
               lengthToWidth: face.ratios.lengthToWidth,

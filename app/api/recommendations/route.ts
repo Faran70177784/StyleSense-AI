@@ -10,12 +10,14 @@ import {
   buildBarberExecutionBlueprint,
   buildFaceEnhancementCoach,
   buildStyleDecisionSummary,
+  computeBoundedFeedbackDelta,
   rankStylesForProfile,
 } from "@/lib/recommender";
 import { generateGroundedStyleExplanations } from "@/lib/ai";
 import {
   AnalysisSession,
   FaceAnalysis,
+  Feedback,
   HairAnalysis,
   UserPreference,
   Style,
@@ -112,12 +114,55 @@ export async function POST(req: Request) {
       ? { category: { $in: ["men_hair", "women_hair"] } }
       : { category: genderFocus === "womens" ? "women_hair" : "men_hair" };
 
+    // Aggregate anonymized recommendation satisfaction counts (zero PII) as a bounded ±3 pt tie-breaker
+    const feedbackSignals: Record<string, number> = {};
+    try {
+      const recentFeedback = await Feedback.find({ targetType: "recommendation" })
+        .sort({ createdAt: -1 })
+        .limit(200)
+        .select("sessionId wasAccurate")
+        .lean();
+      if (recentFeedback.length > 0) {
+        const fbSessionIds = recentFeedback.map((f) => f.sessionId);
+        const fbRecs = await Recommendation.find({
+          sessionId: { $in: fbSessionIds },
+          recommendationType: "hairstyle",
+        })
+          .select("sessionId items")
+          .lean();
+        const topStyleBySession = new Map<string, string>();
+        for (const r of fbRecs) {
+          const topItem = r.items?.[0];
+          if (topItem?.styleId) {
+            topStyleBySession.set(r.sessionId.toString(), topItem.styleId.toString());
+          }
+        }
+        const tallies = new Map<string, { pos: number; neg: number }>();
+        for (const fb of recentFeedback) {
+          const sid = topStyleBySession.get(fb.sessionId.toString());
+          if (!sid) continue;
+          const cur = tallies.get(sid) ?? { pos: 0, neg: 0 };
+          if (fb.wasAccurate) cur.pos += 1;
+          else cur.neg += 1;
+          tallies.set(sid, cur);
+        }
+        for (const [styleId, counts] of tallies.entries()) {
+          feedbackSignals[styleId] = computeBoundedFeedbackDelta(counts.pos, counts.neg);
+        }
+      }
+    } catch {
+      // Non-fatal: continue with neutral 0 feedback signals
+    }
+
     const profile = {
       faceShape:
         sessionDoc.confirmedFaceShape ||
         faceDoc?.userCorrectedFaceShape ||
         faceDoc?.estimatedFaceShape ||
         "inconclusive",
+      secondaryFaceShape: faceDoc?.secondaryFaceShape,
+      faceConfidencePct: faceDoc?.confidencePct,
+      secondaryConfidencePct: faceDoc?.secondaryConfidencePct,
       hairTexture:
         hairDoc?.userConfirmed?.hairTexture || hairDoc?.aiEstimates?.hairTexture || "unknown",
       hairLength:
@@ -128,6 +173,7 @@ export async function POST(req: Request) {
       maintenanceLevel: parsed.data.maintenanceLevel || prefsDoc?.maintenanceLevel || "medium",
       styleVibe: parsed.data.styleVibe || prefsDoc?.styleVibe || "modern",
       ratios: faceDoc?.ratios,
+      feedbackSignals,
     };
 
     const candidates = await Style.find(categoryQuery).lean();

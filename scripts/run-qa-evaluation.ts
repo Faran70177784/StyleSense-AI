@@ -242,6 +242,40 @@ async function run() {
   assert.equal(blurry.passed, false);
   console.log("  PASS  Quality gate rejects extreme 35° face angle and blurry images");
 
+  // v3.1 Accuracy checks: soft probability sum = 100%, borderline shape blending, and texture/density demotion
+  const borderlineSample = estimateFaceShape(
+    { lengthToWidth: 1.42, foreheadToJaw: 1.14, cheekboneToJaw: 1.26, chinAngleDeg: 102 },
+    { yawDeg: 2, pitchDeg: 1, brightnessScore: 0.55 }
+  );
+  const pctSum = Object.values(borderlineSample.probabilitiesPct).reduce((a, b) => a + b, 0);
+  assert.equal(pctSum, 100, "Soft face-shape probabilities must sum to 100%");
+
+  const blendedRanked = rankStylesForProfile(
+    menStyles as unknown as Parameters<typeof rankStylesForProfile>[0],
+    {
+      faceShape: "heart",
+      secondaryFaceShape: "oval",
+      faceConfidencePct: 62,
+      secondaryConfidencePct: 38,
+      hairTexture: "straight",
+      hairLength: "short",
+      hairDensity: "thin",
+      maintenanceLevel: "low",
+      styleVibe: "modern",
+    },
+    { limit: menStyles.length }
+  );
+  assert.equal(blendedRanked[0].blendedWithSecondary, true);
+  // Curly/thick-oriented styles must be demoted below straight/thin-friendly low-maintenance cuts
+  const curlyFringe = blendedRanked.find((r) => r.style.slug.includes("curly"));
+  if (curlyFringe) {
+    assert.ok(
+      blendedRanked[0].matchScore >= curlyFringe.matchScore + 15,
+      `Expected straight/thin top pick (${blendedRanked[0].matchScore}) to outscore curly mismatch (${curlyFringe.matchScore}) by >= 15 pts`
+    );
+  }
+  console.log("  PASS  v3.1 Soft probability sum=100%, borderline blending & texture/density demotion verified");
+
   console.log("\n=== 3. STATIC SECURITY AUDIT ===");
   const scanDirs = ["app", "components", "lib"];
   const violations: string[] = [];

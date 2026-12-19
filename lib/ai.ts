@@ -300,6 +300,9 @@ export type AssistantStructuredOutput = z.infer<typeof AssistantOutputSchema>;
 export interface StylistAssistantContext {
   latestSessionId?: string | null;
   faceShape: string | null;
+  faceConfidencePct?: number | null;
+  secondaryFaceShape?: string | null;
+  secondaryConfidencePct?: number | null;
   faceRatios?: {
     lengthToWidth?: number;
     foreheadToJaw?: number;
@@ -681,6 +684,9 @@ export async function generateGroundedStylistReply(input: {
 
   const compactContext = {
     faceShape: input.context.faceShape,
+    faceConfidencePct: input.context.faceConfidencePct ?? undefined,
+    secondaryFaceShape: input.context.secondaryFaceShape ?? undefined,
+    secondaryConfidencePct: input.context.secondaryConfidencePct ?? undefined,
     faceRatios: input.context.faceRatios ?? undefined,
     faceEnhancementSummary: input.context.faceEnhancementSummary ?? undefined,
     hairTexture: input.context.hairTexture,

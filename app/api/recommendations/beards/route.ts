@@ -108,6 +108,9 @@ export async function POST(req: Request) {
         faceDoc?.userCorrectedFaceShape ||
         faceDoc?.estimatedFaceShape ||
         "inconclusive",
+      secondaryFaceShape: faceDoc?.secondaryFaceShape,
+      faceConfidencePct: faceDoc?.confidencePct,
+      secondaryConfidencePct: faceDoc?.secondaryConfidencePct,
       hairTexture:
         hairDoc?.userConfirmed?.hairTexture || hairDoc?.aiEstimates?.hairTexture || "unknown",
       hairLength:

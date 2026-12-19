@@ -11,6 +11,9 @@ export interface FaceProportionRatios {
 
 export interface UserStyleProfile {
   faceShape: string;
+  secondaryFaceShape?: string;
+  faceConfidencePct?: number; // 0..100 soft posterior probability
+  secondaryConfidencePct?: number; // 0..100
   hairTexture: string; // may be "unknown"
   hairLength: string; // may be "unknown"
   hairDensity: string; // may be "unknown"
@@ -20,6 +23,8 @@ export interface UserStyleProfile {
   beardPresence?: boolean | "unknown";
   beardPreference?: string;
   ratios?: FaceProportionRatios;
+  /** Optional anonymized aggregated satisfaction tie-breakers keyed by style slug or ID, bounded [-3, +3] */
+  feedbackSignals?: Record<string, number>;
 }
 
 export interface StyleSpecSource {
@@ -41,8 +46,21 @@ export interface RankedStyleResult {
     vibeAndPairing: number; // max 10
   };
   unknownTraitsUsed: string[];
+  blendedWithSecondary?: boolean;
+  feedbackAdjustment?: number;
   deterministicExplanation: string;
   limitationsNote?: string;
+}
+
+/**
+ * Computes bounded (±3 pts) anonymized satisfaction tie-breakers from aggregated
+ * positive/negative feedback counts using Laplace damping (zero PII).
+ */
+export function computeBoundedFeedbackDelta(positiveCount: number, negativeCount: number): number {
+  const total = positiveCount + negativeCount;
+  if (total <= 0) return 0;
+  const raw = ((positiveCount - negativeCount) / (total + 4)) * 4;
+  return Math.max(-3, Math.min(3, Math.round(raw)));
 }
 
 /**
@@ -71,28 +89,59 @@ export function rankStylesForProfile(
   if (unknownLength) unknownTraitsUsed.push("hair length");
   if (unknownDensity) unknownTraitsUsed.push("hair density");
 
+  const hasSecondaryBlend =
+    !unknownFace &&
+    typeof profile.faceConfidencePct === "number" &&
+    profile.faceConfidencePct < 72 &&
+    Boolean(profile.secondaryFaceShape) &&
+    profile.secondaryFaceShape !== "inconclusive" &&
+    profile.secondaryFaceShape !== "unknown" &&
+    profile.secondaryFaceShape !== profile.faceShape;
+
+  const primaryBlendWeight = hasSecondaryBlend
+    ? Math.max(
+        0.5,
+        Math.min(
+          0.72,
+          (profile.faceConfidencePct ?? 60) /
+            Math.max(1, (profile.faceConfidencePct ?? 60) + (profile.secondaryConfidencePct ?? 100 - (profile.faceConfidencePct ?? 60)))
+        )
+      )
+    : 1;
+  const secondaryBlendWeight = 1 - primaryBlendWeight;
+
   const scored = candidates.map((style) => {
     // 1. Face Shape Compatibility (30 pts; neutral 18 if inconclusive/unknown)
-    const faceMatch = !unknownFace && style.suitableFaceShapes.includes(profile.faceShape);
-    const faceScore = unknownFace ? 18 : faceMatch ? 30 : 10;
+    // When primary confidence < 72%, proportionally blend primary & secondary shapes
+    const primaryFaceMatch = !unknownFace && style.suitableFaceShapes.includes(profile.faceShape);
+    const primaryFacePts = unknownFace ? 18 : primaryFaceMatch ? 30 : 10;
+    const secondaryFaceMatch =
+      hasSecondaryBlend && Boolean(profile.secondaryFaceShape) && style.suitableFaceShapes.includes(profile.secondaryFaceShape!);
+    const secondaryFacePts = secondaryFaceMatch ? 30 : 10;
+    const faceScore = hasSecondaryBlend
+      ? Math.round(primaryBlendWeight * primaryFacePts + secondaryBlendWeight * secondaryFacePts)
+      : primaryFacePts;
 
-    // 2. Hair Texture Compatibility (25 pts; neutral 15 if unknown)
+    // 2. Hair Texture Compatibility (25 pts; neutral 15 if unknown; stronger 3-pt mismatch demotion)
     const textureMatch = !unknownTexture && style.suitableTextures.includes(profile.hairTexture);
-    const textureScore = unknownTexture ? 15 : textureMatch ? 25 : 8;
+    const textureScore = unknownTexture ? 15 : textureMatch ? 25 : 3;
 
     // 3. Hair Length & Density Feasibility (20 pts: 10 length + 10 density; neutral 6 each if unknown)
     const lengthMatch = !unknownLength && style.suitableLengths.includes(profile.hairLength);
     const densityMatch = !unknownDensity && style.suitableDensities.includes(profile.hairDensity);
-    const lengthPts = unknownLength ? 6 : lengthMatch ? 10 : 4;
-    const densityPts = unknownDensity ? 6 : densityMatch ? 10 : 4;
-    const lengthAndDensityScore = lengthPts + densityPts;
+    const lengthPts = unknownLength ? 6 : lengthMatch ? 10 : 3;
+    const densityPts = unknownDensity ? 6 : densityMatch ? 10 : 1;
+    const isHighVolumeCut = /quiff|pompadour|flow|mullet|wolf|shag|curtain|afro|spiky/i.test(style.name);
+    const thinHighVolumePenalty =
+      !unknownDensity && profile.hairDensity === "thin" && !densityMatch && isHighVolumeCut ? 4 : 0;
+    const lengthAndDensityScore = Math.max(0, lengthPts + densityPts - thinHighVolumePenalty);
 
-    // 4. Maintenance Effort Alignment (15 pts)
+    // 4. Maintenance Effort Alignment (15 pts; steeper penalty for 2-tier mismatch)
     let maintenanceScore = 15;
     if (style.maintenanceLevel !== profile.maintenanceLevel) {
       const levels = { low: 0, medium: 1, high: 2 };
       const diff = Math.abs(levels[style.maintenanceLevel] - levels[profile.maintenanceLevel]);
-      maintenanceScore = diff === 1 ? 9 : 3;
+      maintenanceScore = diff === 1 ? 8 : 1;
     }
 
     // 5. Style Vibe & Beard Pairing Compatibility (10 pts)
@@ -100,11 +149,27 @@ export function rankStylesForProfile(
     const beardPairBonus = pairedSlugs.has(style.slug) ? 5 : 0;
     const vibeAndPairingScore = Math.min(10, (vibeMatch ? 7 : 3) + beardPairBonus);
 
-    const matchScore =
-      faceScore + textureScore + lengthAndDensityScore + maintenanceScore + vibeAndPairingScore;
+    // 6. Optional bounded anonymized satisfaction tie-breaker (±3 pts)
+    const rawFeedback =
+      profile.feedbackSignals?.[style.slug] ?? profile.feedbackSignals?.[style._id] ?? 0;
+    const feedbackAdjustment = Math.max(-3, Math.min(3, Math.round(rawFeedback)));
+
+    const matchScore = Math.max(
+      0,
+      Math.min(
+        100,
+        faceScore + textureScore + lengthAndDensityScore + maintenanceScore + vibeAndPairingScore + feedbackAdjustment
+      )
+    );
 
     const reasons: string[] = [];
-    if (faceMatch) reasons.push(`complements ${profile.faceShape} facial proportions`);
+    if (hasSecondaryBlend && primaryFaceMatch && secondaryFaceMatch) {
+      reasons.push(`complements both ${profile.faceShape} and ${profile.secondaryFaceShape} facial proportions`);
+    } else if (primaryFaceMatch) {
+      reasons.push(`complements ${profile.faceShape} facial proportions`);
+    } else if (hasSecondaryBlend && secondaryFaceMatch) {
+      reasons.push(`aligns cleanly with your secondary ${profile.secondaryFaceShape} proportions`);
+    }
     if (textureMatch) reasons.push(`works naturally with ${profile.hairTexture} hair`);
     if (style.maintenanceLevel === profile.maintenanceLevel) {
       reasons.push(`matches your ${profile.maintenanceLevel}-maintenance routine`);
@@ -117,6 +182,11 @@ export function rankStylesForProfile(
     if (unknownTraitsUsed.length > 0) {
       limitations.push(
         `Scored with neutral weights for unconfirmed ${unknownTraitsUsed.join(", ")}.`
+      );
+    }
+    if (!unknownTexture && !textureMatch) {
+      limitations.push(
+        `Designed primarily for ${style.suitableTextures.join("/")} texture (extra styling prep needed on ${profile.hairTexture} hair).`
       );
     }
     if (!unknownLength && !lengthMatch) {
@@ -147,6 +217,8 @@ export function rankStylesForProfile(
         vibeAndPairing: vibeAndPairingScore,
       },
       unknownTraitsUsed,
+      blendedWithSecondary: hasSecondaryBlend,
+      feedbackAdjustment,
       deterministicExplanation,
       limitationsNote: limitations.length > 0 ? limitations.join(" ") : undefined,
     };
@@ -362,6 +434,20 @@ export function buildStyleDecisionSummary(
 
   const colorTone = inferColorGuidance(profile.currentColor);
 
+  const hasBlend =
+    typeof profile.faceConfidencePct === "number" &&
+    profile.faceConfidencePct < 72 &&
+    Boolean(profile.secondaryFaceShape) &&
+    profile.secondaryFaceShape !== shapeLabel;
+  const confDescriptor =
+    typeof profile.faceConfidencePct === "number"
+      ? hasBlend
+        ? ` (${profile.faceConfidencePct}% confidence · blended with ${profile.secondaryFaceShape} ${
+            profile.secondaryConfidencePct ?? Math.max(1, 100 - profile.faceConfidencePct)
+          }%)`
+        : ` (${profile.faceConfidencePct}% confidence)`
+      : "";
+
   const textureReason =
     !profile.hairTexture || profile.hairTexture === "unknown"
       ? `Supports adaptable styling with ${densityLabel} hair density around ${spec.topLength} on top (confirm hair texture for refined texture weighting).`
@@ -371,8 +457,8 @@ export function buildStyleDecisionSummary(
 
   const whyThisSuitsYou: string[] = [
     ratios?.lengthToWidth
-      ? `Balances your ${shapeLabel} face profile (${ratios.lengthToWidth.toFixed(2)} length-to-width ratio) by placing volume cleanly on the ${style.category === "beard" ? "lower jaw" : "crown"} without widening cheeks.`
-      : `Tailored to your ${shapeLabel} face geometry so crown height and side taper maintain visual balance.`,
+      ? `Balances your ${shapeLabel} face profile${confDescriptor} (${ratios.lengthToWidth.toFixed(2)} length-to-width ratio) by placing volume cleanly on the ${style.category === "beard" ? "lower jaw" : "crown"} without widening cheeks.`
+      : `Tailored to your ${shapeLabel} face geometry${confDescriptor} so crown height and side taper maintain visual balance.`,
     ratios?.foreheadToJaw
       ? `Forehead-to-jaw proportion (${ratios.foreheadToJaw.toFixed(2)}) pairs naturally with ${spec.sideStyle.toLowerCase()} and ${spec.fadeType.toLowerCase()} contour.`
       : `Side framing (${spec.sideStyle.toLowerCase()}) keeps temple corners crisp from front and side angles.`,

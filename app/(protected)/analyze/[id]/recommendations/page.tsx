@@ -31,6 +31,9 @@ interface ScoreBreakdown {
 
 interface SessionProfileSummary {
   faceShape: string;
+  secondaryFaceShape?: string;
+  faceConfidencePct?: number;
+  secondaryConfidencePct?: number;
   hairTexture: string;
   hairLength: string;
   hairDensity: string;
@@ -211,7 +214,18 @@ export default function RecommendationsPage() {
               Confirmed Inputs:
             </span>
             <span className="rounded-full bg-[#242521] px-3 py-1 font-semibold capitalize text-[#B69A70]">
-              Face: {profileSummary.faceShape}
+              {profileSummary.faceShape} Face
+              {typeof profileSummary.faceConfidencePct === "number"
+                ? ` (${profileSummary.faceConfidencePct}% confidence${
+                    profileSummary.secondaryFaceShape
+                      ? ` · Secondary: ${profileSummary.secondaryFaceShape}${
+                          typeof profileSummary.secondaryConfidencePct === "number"
+                            ? ` ${profileSummary.secondaryConfidencePct}%`
+                            : ""
+                        }`
+                      : ""
+                  })`
+                : ""}
             </span>
             <span className="rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-1 capitalize text-[#20211F]">
               Texture: {profileSummary.hairTexture}

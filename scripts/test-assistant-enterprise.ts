@@ -360,13 +360,31 @@ async function run() {
   assert.ok(lowTextureDecision.whyThisSuitsYou.some((w) => w.includes("adapted to your straight texture")));
   console.log("  PASS [6] v3 Decision Engine, Face Enhancement Coach & Barber Execution Blueprint verified");
 
-  // 7. v3 Multi-turn AI Stylist memory, ranking precedence & regression guards
+  // 7. v3 Multi-turn AI Stylist memory, ranking precedence & confidence context
   const richCtx = {
     ...SAMPLE_CONTEXT,
+    faceConfidencePct: 64,
+    secondaryFaceShape: "oval",
+    secondaryConfidencePct: 36,
     faceRatios: { lengthToWidth: 1.32, foreheadToJaw: 1.04, cheekboneToJaw: 1.08, chinAngleDeg: 112 },
   };
   const suitReply = buildDeterministicStylistFallback("Why does my top style suit my face?", richCtx);
   assert.ok(suitReply.reply.includes("1.32") && suitReply.recommendedStyleSlugs.includes("textured-crop-mid-fade"));
+
+  // Borderline face confidence blending surfaces cleanly inside buildStyleDecisionSummary
+  const blendedDecision = buildStyleDecisionSummary(rankedSample, {
+    faceShape: "heart",
+    secondaryFaceShape: "oval",
+    faceConfidencePct: 64,
+    secondaryConfidencePct: 36,
+    hairTexture: "wavy",
+    hairLength: "medium",
+    hairDensity: "medium",
+    maintenanceLevel: "low",
+    styleVibe: "modern",
+  });
+  assert.ok(blendedDecision.whyThisSuitsYou[0].includes("64% confidence"));
+  assert.ok(blendedDecision.whyThisSuitsYou[0].includes("blended with oval"));
 
   // Even if catalogueStyles has a beard entry first, empty topRecommendations prefers hairstyles and never leaks "n/a"
   const beardFirstCtx = {
