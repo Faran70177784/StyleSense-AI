@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthSessionProvider } from "@/components/providers/SessionProvider";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { NetworkStatusBanner } from "@/components/ui/NetworkStatusBanner";
 import "./globals.css";
 
@@ -67,12 +69,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${plusJakarta.variable}`}>
-      <body className="min-h-screen bg-[#F7F5F0] text-[#20211F] antialiased">
-        <AuthSessionProvider>
-          <NetworkStatusBanner />
-          {children}
-        </AuthSessionProvider>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${cormorant.variable} ${plusJakarta.variable}`}
+    >
+      <body className="min-h-screen bg-[#F7F5F0] text-[#20211F] antialiased transition-colors duration-200">
+        <Script src="/theme-init.js" strategy="beforeInteractive" />
+        <ThemeProvider>
+          <AuthSessionProvider>
+            <NetworkStatusBanner />
+            {children}
+          </AuthSessionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

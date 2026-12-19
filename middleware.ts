@@ -15,6 +15,12 @@ const PROTECTED_PREFIXES = [
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  // Allow static CC-licensed portrait assets under public/celebrities/*.jpg to load publicly (e.g. on Landing page)
+  if (pathname.startsWith("/celebrities/") && /\.(jpg|jpeg|png|webp|svg)$/i.test(pathname)) {
+    return NextResponse.next();
+  }
+
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );

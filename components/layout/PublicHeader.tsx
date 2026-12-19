@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Sparkles, Menu, X, ArrowRight } from "lucide-react";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 const PUBLIC_LINKS = [
   { href: "/catalogue/hairstyles", label: "Hairstyle Catalogue" },
@@ -61,6 +62,7 @@ export function PublicHeader() {
 
         {/* Desktop Actions */}
         <div className="hidden items-center gap-2.5 md:flex">
+          <ThemeToggle className="h-10 w-10 px-0" />
           {status === "authenticated" ? (
             <Link
               href="/dashboard"
@@ -90,6 +92,7 @@ export function PublicHeader() {
 
         {/* Mobile Controls */}
         <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle className="h-9 w-9 px-0" />
           <Link
             href={status === "authenticated" ? "/dashboard" : "/register"}
             className="inline-flex h-9 items-center rounded-lg bg-[#242521] px-3 text-xs font-semibold text-white"
