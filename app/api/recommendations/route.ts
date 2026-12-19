@@ -6,7 +6,12 @@ import { connectDB } from "@/lib/db";
 import { getActiveSessionConsent, verifySessionProcessingConsent } from "@/lib/consent";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
 import { ensureCatalogueSeeded } from "@/lib/catalogue-seed";
-import { rankStylesForProfile } from "@/lib/recommender";
+import {
+  buildBarberExecutionBlueprint,
+  buildFaceEnhancementCoach,
+  buildStyleDecisionSummary,
+  rankStylesForProfile,
+} from "@/lib/recommender";
 import { generateGroundedStyleExplanations } from "@/lib/ai";
 import {
   AnalysisSession,
@@ -119,8 +124,10 @@ export async function POST(req: Request) {
         hairDoc?.userConfirmed?.hairLength || hairDoc?.aiEstimates?.hairLength || "unknown",
       hairDensity:
         hairDoc?.userConfirmed?.hairDensity || hairDoc?.aiEstimates?.hairDensity || "unknown",
+      currentColor: hairDoc?.aiEstimates?.currentColor || "unknown",
       maintenanceLevel: parsed.data.maintenanceLevel || prefsDoc?.maintenanceLevel || "medium",
       styleVibe: parsed.data.styleVibe || prefsDoc?.styleVibe || "modern",
+      ratios: faceDoc?.ratios,
     };
 
     const candidates = await Style.find(categoryQuery).lean();
@@ -159,14 +166,26 @@ export async function POST(req: Request) {
 
     const explanationSource = llmResult ? "llm_grounded" : "deterministic_fallback";
     const modelVersion = llmResult?.modelVersion ?? "weighted-recommender-v1.0";
+    const faceEnhancementCoach = buildFaceEnhancementCoach(profile.faceShape, faceDoc?.ratios);
 
-    const items = ranked.map((r) => ({
+    const enriched = ranked.map((r) => ({
+      ranked: r,
+      explanation: llmResult?.map[r.style.slug] || r.deterministicExplanation,
+      decisionSummary: buildStyleDecisionSummary(r, profile),
+      barberBlueprint: buildBarberExecutionBlueprint(r.style, {
+        faceShape: profile.faceShape,
+      }),
+    }));
+
+    const items = enriched.map(({ ranked: r, explanation, decisionSummary, barberBlueprint }) => ({
       styleId: new mongoose.Types.ObjectId(r.style._id),
       rank: r.rank,
       matchScore: r.matchScore,
       scoreBreakdown: r.scoreBreakdown,
-      explanation: llmResult?.map[r.style.slug] || r.deterministicExplanation,
+      explanation,
       barberCard: r.style.barberSpec,
+      decisionSummary,
+      barberBlueprint,
     }));
 
     const recDoc = await Recommendation.findOneAndUpdate(
@@ -174,6 +193,7 @@ export async function POST(req: Request) {
       {
         $set: {
           items,
+          faceEnhancementCoach,
           explanationSource,
           modelVersion,
         },
@@ -191,7 +211,8 @@ export async function POST(req: Request) {
         explanationSource,
         modelVersion,
         profile,
-        items: ranked.map((r) => ({
+        faceEnhancementCoach,
+        items: enriched.map(({ ranked: r, explanation, decisionSummary, barberBlueprint }) => ({
           rank: r.rank,
           styleId: r.style._id,
           slug: r.style.slug,
@@ -201,10 +222,12 @@ export async function POST(req: Request) {
           maintenanceLevel: r.style.maintenanceLevel,
           matchScore: r.matchScore,
           scoreBreakdown: r.scoreBreakdown,
-          explanation: llmResult?.map[r.style.slug] || r.deterministicExplanation,
+          explanation,
           limitationsNote: r.limitationsNote ?? null,
           pairedBeardSlugs: r.style.pairedBeardSlugs ?? [],
           barberCard: r.style.barberSpec,
+          decisionSummary,
+          barberBlueprint,
         })),
       },
       { status: 201 }

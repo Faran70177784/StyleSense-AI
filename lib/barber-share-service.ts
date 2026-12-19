@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
+import { buildBarberExecutionBlueprint } from "@/lib/recommender";
 import { ShareCardActionSchema } from "@/lib/validators";
-import { BarberCard } from "@/models/BarberCard";
+import { BarberCard, type IBarberExecutionBlueprint } from "@/models/BarberCard";
 
 export interface PublicSharedBarberCard {
   title: string;
@@ -19,6 +20,8 @@ export interface PublicSharedBarberCard {
   beardDetails?: string;
   stylingInstructions: string;
   barberNotes?: string;
+  hairColorTone?: string;
+  barberBlueprint?: IBarberExecutionBlueprint;
   catalogueReferenceImageUrl: string;
   sharedAt?: string;
 }
@@ -88,10 +91,33 @@ function defaultDeps(): BarberShareDeps {
         isPublicShared: true,
       })
         .select(
-          "title hairstyleName beardStyleName faceShapeEstimate hairCharacteristics maintenanceLevel topStyle topLength sideStyle fadeType backStyle beardDetails stylingInstructions barberNotes referenceImageUrl sharedAt"
+          "title hairstyleName beardStyleName faceShapeEstimate hairCharacteristics maintenanceLevel topStyle topLength sideStyle fadeType backStyle beardDetails stylingInstructions barberNotes hairColorTone barberBlueprint referenceImageUrl sharedAt"
         )
         .lean();
       if (!card) return null;
+      const blueprint =
+        card.barberBlueprint?.readThisToBarber
+          ? card.barberBlueprint
+          : buildBarberExecutionBlueprint(
+              {
+                name: card.hairstyleName,
+                barberSpec: {
+                  topStyle: card.topStyle,
+                  topLength: card.topLength,
+                  sideStyle: card.sideStyle,
+                  fadeType: card.fadeType,
+                  backStyle: card.backStyle,
+                  beardDetails: card.beardDetails,
+                  stylingInstructions: card.stylingInstructions,
+                },
+              },
+              {
+                beardName: card.beardStyleName,
+                beardDetails: card.beardDetails,
+                faceShape: card.faceShapeEstimate,
+                customNotes: card.barberNotes,
+              }
+            );
       return {
         title: card.title || card.hairstyleName,
         hairstyleName: card.hairstyleName,
@@ -107,6 +133,8 @@ function defaultDeps(): BarberShareDeps {
         beardDetails: card.beardDetails,
         stylingInstructions: card.stylingInstructions,
         barberNotes: card.barberNotes,
+        hairColorTone: card.hairColorTone,
+        barberBlueprint: blueprint,
         catalogueReferenceImageUrl: sanitizePublicCardImageUrl(card.referenceImageUrl),
         sharedAt: card.sharedAt ? new Date(card.sharedAt).toISOString() : undefined,
       };

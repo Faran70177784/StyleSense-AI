@@ -1,5 +1,7 @@
 import mongoose, { Schema, type Document, type Model, type Types } from "mongoose";
 
+import type { IBarberExecutionBlueprint } from "./BarberCard";
+
 export interface ICardDraftSuggestion {
   title: string;
   hairstyleName: string;
@@ -12,6 +14,8 @@ export interface ICardDraftSuggestion {
   beardDetails?: string;
   stylingInstructions: string;
   barberNotes?: string;
+  hairColorTone?: string;
+  barberBlueprint?: IBarberExecutionBlueprint;
 }
 
 export interface IAssistantMessage {
@@ -47,6 +51,8 @@ const CardDraftSchema = new Schema<ICardDraftSuggestion>(
     beardDetails: { type: String, maxlength: 300 },
     stylingInstructions: { type: String, required: true, maxlength: 800 },
     barberNotes: { type: String, maxlength: 400 },
+    hairColorTone: { type: String, maxlength: 140 },
+    barberBlueprint: { type: Schema.Types.Mixed },
   },
   { _id: false }
 );

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { getCurrentUser } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { BarberCardSchema } from "@/lib/validators";
+import { buildBarberExecutionBlueprint } from "@/lib/recommender";
 import { BarberCard } from "@/models/BarberCard";
 import { TryOnJob } from "@/models/TryOnJob";
 
@@ -57,6 +58,28 @@ export async function POST(req: Request) {
       }
     }
 
+    const fallbackBlueprint = buildBarberExecutionBlueprint(
+      {
+        name: parsed.data.hairstyleName,
+        category: parsed.data.beardStyleId && !parsed.data.hairstyleId ? "beard" : "men_hair",
+        barberSpec: {
+          topStyle: parsed.data.topStyle,
+          topLength: parsed.data.topLength,
+          sideStyle: parsed.data.sideStyle,
+          fadeType: parsed.data.fadeType,
+          backStyle: parsed.data.backStyle,
+          beardDetails: parsed.data.beardDetails,
+          stylingInstructions: parsed.data.stylingInstructions,
+        },
+      },
+      {
+        beardName: parsed.data.beardStyleName,
+        beardDetails: parsed.data.beardDetails,
+        faceShape: parsed.data.faceShapeEstimate,
+        customNotes: parsed.data.barberNotes,
+      }
+    );
+
     const card = await BarberCard.create({
       userId: authUser.id,
       sessionId:
@@ -88,6 +111,8 @@ export async function POST(req: Request) {
       beardDetails: parsed.data.beardDetails,
       stylingInstructions: parsed.data.stylingInstructions,
       barberNotes: parsed.data.barberNotes,
+      hairColorTone: parsed.data.hairColorTone,
+      barberBlueprint: parsed.data.barberBlueprint ?? fallbackBlueprint,
       referenceImageUrl: parsed.data.referenceImageUrl,
     });
 

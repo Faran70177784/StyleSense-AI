@@ -1,5 +1,36 @@
 import mongoose, { Schema, type Document, type Model, type Types } from "mongoose";
 
+import type { IBarberExecutionBlueprint } from "./BarberCard";
+
+export interface IStyleDecisionSummary {
+  hairSizeAndLength: {
+    topLength: string;
+    sideTaper: string;
+  };
+  hairShapeAndSilhouette: string;
+  beardAndMustachePairing: {
+    beardStyle: string;
+    mustacheShape: string;
+    cheekAndNeckline: string;
+  };
+  hairColorTone: {
+    recommendedShade: string;
+    undertoneGuidance: string;
+  };
+  whyThisSuitsYou: string[];
+  lookEffectSummary: string;
+}
+
+export interface IFaceEnhancementCoach {
+  faceShape: string;
+  proportionInsights: string[];
+  actionableTips: Array<{
+    area: string;
+    title: string;
+    guidance: string;
+  }>;
+}
+
 export interface IRecommendationItem {
   styleId: Types.ObjectId;
   rank: number;
@@ -16,6 +47,8 @@ export interface IRecommendationItem {
     beardDetails?: string;
     stylingInstructions: string;
   };
+  decisionSummary?: IStyleDecisionSummary;
+  barberBlueprint?: IBarberExecutionBlueprint;
 }
 
 export interface IRecommendation extends Document {
@@ -23,6 +56,7 @@ export interface IRecommendation extends Document {
   sessionId: Types.ObjectId;
   recommendationType: "hairstyle" | "beard";
   items: IRecommendationItem[];
+  faceEnhancementCoach?: IFaceEnhancementCoach;
   explanationSource: "llm_grounded" | "deterministic_fallback";
   modelVersion: string;
   createdAt: Date;
@@ -50,8 +84,11 @@ const RecommendationSchema = new Schema<IRecommendation>(
           beardDetails: String,
           stylingInstructions: String,
         },
+        decisionSummary: { type: Schema.Types.Mixed },
+        barberBlueprint: { type: Schema.Types.Mixed },
       },
     ],
+    faceEnhancementCoach: { type: Schema.Types.Mixed },
     explanationSource: {
       type: String,
       enum: ["llm_grounded", "deterministic_fallback"],

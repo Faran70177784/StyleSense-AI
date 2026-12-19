@@ -1,5 +1,13 @@
 import mongoose, { Schema, type Document, type Model, type Types } from "mongoose";
 
+export interface IBarberExecutionBlueprint {
+  clipperGuardProgression: string;
+  topScissorTechnique: string;
+  hairlineAndNape: string;
+  beardAndMustacheTrim: string;
+  readThisToBarber: string;
+}
+
 export interface IBarberCard extends Document {
   userId: Types.ObjectId;
   sessionId?: Types.ObjectId;
@@ -25,6 +33,8 @@ export interface IBarberCard extends Document {
   beardDetails?: string;
   stylingInstructions: string;
   barberNotes?: string;
+  hairColorTone?: string;
+  barberBlueprint?: IBarberExecutionBlueprint;
   referenceImageUrl?: string;
   createdAt: Date;
 }
@@ -55,6 +65,14 @@ const BarberCardSchema = new Schema<IBarberCard>(
     beardDetails: { type: String },
     stylingInstructions: { type: String, required: true },
     barberNotes: { type: String, maxlength: 500 },
+    hairColorTone: { type: String, trim: true, maxlength: 140 },
+    barberBlueprint: {
+      clipperGuardProgression: { type: String, maxlength: 300 },
+      topScissorTechnique: { type: String, maxlength: 300 },
+      hairlineAndNape: { type: String, maxlength: 300 },
+      beardAndMustacheTrim: { type: String, maxlength: 300 },
+      readThisToBarber: { type: String, maxlength: 600 },
+    },
     referenceImageUrl: { type: String },
   },
   { timestamps: true }

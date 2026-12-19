@@ -17,6 +17,8 @@ export interface ITryOnJob extends Document {
   beardId?: Types.ObjectId;
   beardName?: string;
   customNotes?: string;
+  lookSlot?: "A" | "B";
+  targetColorName?: string;
   tryOnType: "hair_color" | "hairstyle" | "beard" | "hairstyle_beard";
   parameters: {
     targetColorHex?: string;
@@ -51,6 +53,8 @@ const TryOnJobSchema = new Schema<ITryOnJob>(
     beardId: { type: Schema.Types.ObjectId, ref: "Style" },
     beardName: { type: String, trim: true, maxlength: 120 },
     customNotes: { type: String, trim: true, maxlength: 240 },
+    lookSlot: { type: String, enum: ["A", "B"] },
+    targetColorName: { type: String, trim: true, maxlength: 80 },
     tryOnType: {
       type: String,
       enum: ["hair_color", "hairstyle", "beard", "hairstyle_beard"],

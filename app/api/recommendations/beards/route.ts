@@ -5,7 +5,11 @@ import { getCurrentUser } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { getActiveSessionConsent, verifySessionProcessingConsent } from "@/lib/consent";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
-import { rankStylesForProfile } from "@/lib/recommender";
+import {
+  buildBarberExecutionBlueprint,
+  buildStyleDecisionSummary,
+  rankStylesForProfile,
+} from "@/lib/recommender";
 import { generateGroundedStyleExplanations } from "@/lib/ai";
 import { SEED_STYLES } from "@/lib/style-catalogue-data";
 import {
@@ -117,8 +121,10 @@ export async function POST(req: Request) {
           : "unknown",
       hairDensity:
         hairDoc?.userConfirmed?.hairDensity || hairDoc?.aiEstimates?.hairDensity || "unknown",
+      currentColor: hairDoc?.aiEstimates?.currentColor || "unknown",
       maintenanceLevel: parsed.data.maintenanceLevel || prefsDoc?.maintenanceLevel || "medium",
       styleVibe: prefsDoc?.styleVibe || "modern",
+      ratios: faceDoc?.ratios,
     };
 
     const beards = await Style.find({ category: "beard" }).lean();
@@ -144,17 +150,29 @@ export async function POST(req: Request) {
     const explanationSource = llmResult ? "llm_grounded" : "deterministic_fallback";
     const modelVersion = llmResult?.modelVersion ?? "weighted-recommender-v1.0";
 
+    const enriched = ranked.map((r) => ({
+      ranked: r,
+      explanation: llmResult?.map[r.style.slug] || r.deterministicExplanation,
+      decisionSummary: buildStyleDecisionSummary(r, profile, r.style.name),
+      barberBlueprint: buildBarberExecutionBlueprint(r.style, {
+        beardName: r.style.name,
+        faceShape: profile.faceShape,
+      }),
+    }));
+
     const recDoc = await Recommendation.findOneAndUpdate(
       { sessionId: sessionDoc._id, userId: authUser.id, recommendationType: "beard" },
       {
         $set: {
-          items: ranked.map((r) => ({
+          items: enriched.map(({ ranked: r, explanation, decisionSummary, barberBlueprint }) => ({
             styleId: new mongoose.Types.ObjectId(r.style._id),
             rank: r.rank,
             matchScore: r.matchScore,
             scoreBreakdown: r.scoreBreakdown,
-            explanation: llmResult?.map[r.style.slug] || r.deterministicExplanation,
+            explanation,
             barberCard: r.style.barberSpec,
+            decisionSummary,
+            barberBlueprint,
           })),
           explanationSource,
           modelVersion,
@@ -167,7 +185,7 @@ export async function POST(req: Request) {
       {
         recommendationId: recDoc._id.toString(),
         explanationSource,
-        items: ranked.map((r) => ({
+        items: enriched.map(({ ranked: r, explanation, decisionSummary, barberBlueprint }) => ({
           rank: r.rank,
           styleId: r.style._id,
           slug: r.style.slug,
@@ -177,9 +195,11 @@ export async function POST(req: Request) {
           maintenanceLevel: r.style.maintenanceLevel,
           matchScore: r.matchScore,
           compatibleWithSelectedHairstyle: pairedBeardSlugs.includes(r.style.slug),
-          explanation: llmResult?.map[r.style.slug] || r.deterministicExplanation,
+          explanation,
           limitationsNote: r.limitationsNote ?? null,
           barberCard: r.style.barberSpec,
+          decisionSummary,
+          barberBlueprint,
         })),
       },
       { status: 201 }

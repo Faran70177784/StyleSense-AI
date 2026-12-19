@@ -60,6 +60,14 @@ export const ConsentSchema = z.object({
   academicEvaluationUse: z.boolean().default(false),
 });
 
+export const BarberBlueprintSchema = z.object({
+  clipperGuardProgression: z.string().trim().min(2).max(300),
+  topScissorTechnique: z.string().trim().min(2).max(300),
+  hairlineAndNape: z.string().trim().min(2).max(300),
+  beardAndMustacheTrim: z.string().trim().min(2).max(300),
+  readThisToBarber: z.string().trim().min(5).max(600),
+});
+
 export const BarberCardSchema = z.object({
   sessionId: z.string().optional(),
   hairstyleId: z.string().optional(),
@@ -81,6 +89,8 @@ export const BarberCardSchema = z.object({
   beardDetails: z.string().trim().max(300).optional(),
   stylingInstructions: z.string().trim().min(5).max(800),
   barberNotes: z.string().trim().max(400).optional(),
+  hairColorTone: z.string().trim().max(140).optional(),
+  barberBlueprint: BarberBlueprintSchema.optional(),
   referenceImageUrl: z.string().trim().max(500).optional(),
 });
 
@@ -98,6 +108,8 @@ export const BarberCardUpdateSchema = z
     beardDetails: z.string().trim().max(300).optional(),
     stylingInstructions: z.string().trim().min(5).max(800).optional(),
     barberNotes: z.string().trim().max(500).optional(),
+    hairColorTone: z.string().trim().max(140).optional(),
+    barberBlueprint: BarberBlueprintSchema.optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one Barber Card field must be provided to update.",
@@ -340,6 +352,8 @@ export const TryOnGenerateSchema = z.object({
   analysisId: z.string().min(1, "analysisId is required"),
   hairstyleId: z.string().min(1, "hairstyleId is required"),
   beardId: z.string().trim().max(80).optional(),
+  lookSlot: z.enum(["A", "B"]).optional(),
+  targetColorName: z.string().trim().max(80).optional(),
   customNotes: z.string().trim().max(240).optional(),
   resizedImageBase64: z.string().max(MAX_BASE64_IMAGE_CHARS).optional(),
   width: z.number().int().min(128).max(1024).optional(),
