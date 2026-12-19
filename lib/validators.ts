@@ -203,17 +203,23 @@ export const FaceAnalysisRequestSchema = z.object({
     faceCount: z.number().int().min(0).max(10),
     yawDeg: z.number().min(-90).max(90),
     pitchDeg: z.number().min(-90).max(90),
+    rollDeg: z.number().min(-90).max(90).optional(),
     brightnessScore: z.number().min(0).max(1),
+    contrastScore: z.number().min(0).max(1).optional(),
     sharpnessScore: z.number().min(0).max(10000).optional(),
     imageWidth: z.number().int().min(1),
     imageHeight: z.number().int().min(1),
     faceBoxCoverage: z.number().min(0).max(1),
+    expressionSmileRatio: z.number().min(0).max(2).optional(),
   }),
+  framesAveraged: z.number().int().min(1).max(20).optional(),
   ratios: z.object({
     lengthToWidth: z.number().min(0.7).max(2.5),
     foreheadToJaw: z.number().min(0.6).max(2.0),
     cheekboneToJaw: z.number().min(0.6).max(2.0),
     chinAngleDeg: z.number().min(60).max(175),
+    jawTaper: z.number().min(0.6).max(2.0).optional(),
+    chinSharpness: z.number().min(-1).max(2).optional(),
   }),
 });
 

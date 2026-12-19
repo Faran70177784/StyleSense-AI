@@ -14,7 +14,11 @@ import {
   Trash2,
   UploadCloud,
 } from "lucide-react";
-import { runClientFaceAndHairVision } from "@/lib/mediapipe-client";
+import {
+  captureStabilizedCameraVision,
+  runClientFaceAndHairVision,
+  type ClientVisionExtraction,
+} from "@/lib/mediapipe-client";
 import { validateFaceQuality } from "@/lib/face-shape";
 import { AnalysisStepper } from "@/components/ui/AnalysisStepper";
 
@@ -70,6 +74,10 @@ export default function AnalyzeUploadPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
+  const [capturingMultiFrame, setCapturingMultiFrame] = useState(false);
+  const [stabilizedVision, setStabilizedVision] = useState<ClientVisionExtraction | null>(null);
+  const [preScanWarnings, setPreScanWarnings] = useState<string[]>([]);
+  const [pendingVision, setPendingVision] = useState<ClientVisionExtraction | null>(null);
 
   // 4-part granular consent — ALL permissions default to false (explicit opt-in only)
   const [consentProcess, setConsentProcess] = useState(false);
@@ -117,29 +125,62 @@ export default function AnalyzeUploadPage() {
     }
   }
 
-  function captureFromCamera() {
-    if (!videoRef.current) return;
-    const video = videoRef.current;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 720;
-    canvas.height = video.videoHeight || 720;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) return;
-        const file = new File([blob], "camera-portrait.jpg", { type: "image/jpeg" });
-        stopCamera();
-        handleFileSelect(file);
-      },
-      "image/jpeg",
-      0.9
-    );
+  async function captureFromCamera() {
+    if (!videoRef.current || capturingMultiFrame) return;
+    setCapturingMultiFrame(true);
+    setError("");
+    setPreScanWarnings([]);
+    setPendingVision(null);
+    setStatusText("Stabilizing landmarks across 6 live frames (hold still)...");
+    try {
+      const { file, vision } = await captureStabilizedCameraVision(
+        videoRef.current,
+        6,
+        (done, total) => setStatusText(`Stabilizing 468 landmarks (${done}/${total} frames)...`)
+      );
+      stopCamera();
+      setSelectedFile(file);
+      setPreviewUrl(URL.createObjectURL(file));
+      setStabilizedVision(vision);
+      const quality = validateFaceQuality(vision.qualityChecks);
+      if (!quality.passed) {
+        setError(quality.reasons.join(" "));
+      } else if (quality.warnings.length > 0) {
+        setPreScanWarnings(quality.warnings);
+      }
+    } catch {
+      // Fallback to single-frame canvas snapshot if MediaPipe stream capture fails
+      const video = videoRef.current;
+      if (video) {
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth || 720;
+        canvas.height = video.videoHeight || 720;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) return;
+              const file = new File([blob], "camera-portrait.jpg", { type: "image/jpeg" });
+              stopCamera();
+              handleFileSelect(file);
+            },
+            "image/jpeg",
+            0.9
+          );
+        }
+      }
+    } finally {
+      setCapturingMultiFrame(false);
+      setStatusText("");
+    }
   }
 
   function handleFileSelect(file: File | undefined) {
     setError("");
+    setPreScanWarnings([]);
+    setPendingVision(null);
+    setStabilizedVision(null);
     if (!file) return;
 
     if (!ALLOWED_TYPES.includes(file.type)) {
@@ -163,37 +204,18 @@ export default function AnalyzeUploadPage() {
   function handleRemoveImage() {
     setSelectedFile(null);
     setPreviewUrl(null);
+    setStabilizedVision(null);
+    setPreScanWarnings([]);
+    setPendingVision(null);
     setError("");
     if (inputRef.current) inputRef.current.value = "";
   }
 
-  async function handleRunPipeline(e: React.FormEvent) {
-    e.preventDefault();
-    if (!selectedFile || !previewImgRef.current) {
-      setError("Please upload or capture a photo first.");
-      return;
-    }
-    if (!consentProcess) {
-      setError("Please confirm processing consent (#1) before running analysis.");
-      return;
-    }
-
+  async function submitWithVision(vision: ClientVisionExtraction) {
+    if (!selectedFile) return;
     setRunning(true);
     setError("");
-
     try {
-      // Step 1: Browser-side MediaPipe Face Detection, 478 Landmarks, Sharpness & Hair Segmentation
-      setStatusText("Detecting face, 478 landmarks, sharpness & hair region (MediaPipe)...");
-      const vision = await runClientFaceAndHairVision(previewImgRef.current);
-
-      const quality = validateFaceQuality(vision.qualityChecks);
-      if (!quality.passed) {
-        setError(quality.reasons.join(" "));
-        setRunning(false);
-        setStatusText("");
-        return;
-      }
-
       // Step 2: Persist granular consent on the server BEFORE uploading or processing
       setStatusText("Recording your granular privacy consent...");
       const consentRes = await fetch("/api/consent", {
@@ -229,7 +251,7 @@ export default function AnalyzeUploadPage() {
       const sessionId: string = uploadData.sessionId;
 
       // Step 4: Server-side Face Shape Estimation & Validation (treats client data as untrusted)
-      setStatusText("Validating measurements & computing facial proportions...");
+      setStatusText("Validating measurements & computing soft facial probabilities...");
       const faceRes = await fetch("/api/analysis/face", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -238,6 +260,7 @@ export default function AnalyzeUploadPage() {
           boundingBox: vision.boundingBox,
           qualityChecks: vision.qualityChecks,
           ratios: vision.ratios,
+          framesAveraged: vision.framesAveraged,
         }),
       });
       const faceData = await faceRes.json();
@@ -257,6 +280,56 @@ export default function AnalyzeUploadPage() {
       }).catch(() => {});
 
       router.push(`/analyze/${sessionId}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Analysis failed. Please try again.");
+      setRunning(false);
+      setStatusText("");
+    }
+  }
+
+  async function handleRunPipeline(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedFile || !previewImgRef.current) {
+      setError("Please upload or capture a photo first.");
+      return;
+    }
+    if (!consentProcess) {
+      setError("Please confirm processing consent (#1) before running analysis.");
+      return;
+    }
+
+    setRunning(true);
+    setError("");
+    setPreScanWarnings([]);
+
+    try {
+      // Step 1: Browser-side MediaPipe Face Detection, 478 Landmarks, Pose/Lighting Gate & Hair Segmentation
+      setStatusText(
+        stabilizedVision
+          ? "Validating multi-frame averaged landmarks..."
+          : "Detecting face, 478 landmarks, head pose & lighting (MediaPipe)..."
+      );
+      const vision =
+        stabilizedVision ?? (await runClientFaceAndHairVision(previewImgRef.current));
+
+      const quality = validateFaceQuality(vision.qualityChecks);
+      if (!quality.passed) {
+        setError(quality.reasons.join(" "));
+        setRunning(false);
+        setStatusText("");
+        return;
+      }
+
+      // Pause to surface soft pre-scan pose/distance/lighting warnings so user can retry or proceed
+      if (quality.warnings.length > 0 && !pendingVision) {
+        setPreScanWarnings(quality.warnings);
+        setPendingVision(vision);
+        setRunning(false);
+        setStatusText("");
+        return;
+      }
+
+      await submitWithVision(vision);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analysis failed. Please try again.");
       setRunning(false);
@@ -317,6 +390,9 @@ export default function AnalyzeUploadPage() {
         {/* Camera Capture View */}
         {cameraActive ? (
           <div className="space-y-3 rounded-2xl border border-[#E7E3DA] bg-[#242521] p-4 text-center">
+            <p className="text-[11px] font-medium tracking-wide text-[#D7BE96]">
+              Neutral expression &middot; level chin &middot; even lighting
+            </p>
             <video
               ref={videoRef}
               autoPlay
@@ -324,19 +400,28 @@ export default function AnalyzeUploadPage() {
               muted
               className="mx-auto max-h-72 rounded-xl object-cover"
             />
+            {capturingMultiFrame && statusText && (
+              <p className="text-xs font-medium text-[#F7F5F0]">{statusText}</p>
+            )}
             <div className="flex justify-center gap-3">
               <button
                 type="button"
+                disabled={capturingMultiFrame}
                 onClick={captureFromCamera}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#B69A70] px-5 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#C6AD87]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#B69A70] px-5 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#C6AD87] disabled:opacity-60"
               >
-                <Camera className="h-4 w-4" aria-hidden="true" />
-                Capture Portrait
+                {capturingMultiFrame ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                )}
+                {capturingMultiFrame ? "Stabilizing 6 Frames..." : "Capture Stabilized Portrait (6 Frames)"}
               </button>
               <button
                 type="button"
+                disabled={capturingMultiFrame}
                 onClick={stopCamera}
-                className="rounded-full border border-white/25 px-5 py-2 text-xs font-semibold text-[#F7F5F0] hover:bg-white/10"
+                className="rounded-full border border-white/25 px-5 py-2 text-xs font-semibold text-[#F7F5F0] hover:bg-white/10 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -344,6 +429,9 @@ export default function AnalyzeUploadPage() {
           </div>
         ) : (
           <div className="space-y-3">
+            <p className="text-center text-[11px] font-medium text-[#5F5E57]">
+              Capture tip: <strong className="text-[#20211F]">Neutral expression · level chin · even lighting</strong> (head tilt within ±12°)
+            </p>
             <div
               onClick={() => !running && !previewUrl && inputRef.current?.click()}
               className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#E7E3DA] bg-[#FCFBF8] px-6 py-9 text-center transition-colors hover:border-[#B69A70] hover:bg-[#F7F5F0]/60"
@@ -490,6 +578,50 @@ export default function AnalyzeUploadPage() {
             </span>
           </label>
         </fieldset>
+
+        {stabilizedVision && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#737A66]/35 bg-[#737A66]/10 px-3.5 py-2 text-xs text-[#20211F]">
+            <span className="font-medium">
+              Multi-frame landmark stabilization complete ({stabilizedVision.framesAveraged ?? 1} stable frames averaged
+              {stabilizedVision.framesDiscarded ? `, ${stabilizedVision.framesDiscarded} outlier discarded` : ""}).
+            </span>
+          </div>
+        )}
+
+        {preScanWarnings.length > 0 && (
+          <div
+            role="status"
+            className="space-y-2.5 rounded-2xl border border-[#B69A70] bg-[#B69A70]/12 p-4 text-xs text-[#20211F]"
+          >
+            <p className="font-semibold text-[#20211F]">
+              Pre-Scan Quality Warnings (Retake Recommended for Highest Accuracy)
+            </p>
+            <ul className="list-disc space-y-1 pl-4 text-[#5F5E57]">
+              {preScanWarnings.map((w, idx) => (
+                <li key={idx}>{w}</li>
+              ))}
+            </ul>
+            {pendingVision && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleRemoveImage}
+                  className="rounded-full border border-[#242521] bg-white px-4 py-1.5 text-[11px] font-semibold text-[#20211F] hover:bg-[#F7F5F0]"
+                >
+                  Retry / Replace Photo
+                </button>
+                <button
+                  type="button"
+                  disabled={running}
+                  onClick={() => submitWithVision(pendingVision)}
+                  className="rounded-full bg-[#242521] px-4 py-1.5 text-[11px] font-semibold text-[#F7F5F0] hover:bg-[#2F312B] disabled:opacity-50"
+                >
+                  Continue Anyway
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {error && (
           <div

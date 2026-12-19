@@ -9,6 +9,14 @@ export interface IAnalysisSession extends Document {
   hairAnalysisId?: Types.ObjectId;
   topStyleName?: string;
   confirmedFaceShape?: string;
+  captureQuality?: {
+    score: number;
+    warnings: string[];
+    lightingOk: boolean;
+    poseOk: boolean;
+    framingOk?: boolean;
+    framesAveraged?: number;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +35,14 @@ const AnalysisSessionSchema = new Schema<IAnalysisSession>(
     hairAnalysisId: { type: Schema.Types.ObjectId, ref: "HairAnalysis" },
     topStyleName: { type: String },
     confirmedFaceShape: { type: String },
+    captureQuality: {
+      score: { type: Number, min: 0, max: 100 },
+      warnings: [{ type: String }],
+      lightingOk: { type: Boolean },
+      poseOk: { type: Boolean },
+      framingOk: { type: Boolean },
+      framesAveraged: { type: Number },
+    },
   },
   { timestamps: true }
 );

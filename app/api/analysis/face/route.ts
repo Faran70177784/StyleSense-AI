@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { sessionId, qualityChecks, ratios } = parsed.data;
+    const { sessionId, qualityChecks, ratios, framesAveraged } = parsed.data;
     if (!mongoose.Types.ObjectId.isValid(sessionId)) {
       return NextResponse.json({ error: "Invalid sessionId.", code: "VALIDATION_ERROR" }, { status: 400 });
     }
@@ -77,6 +77,10 @@ export async function POST(req: Request) {
     }
 
     const estimation = estimateFaceShape(ratios, qualityChecks);
+    const captureQuality = {
+      ...estimation.captureQuality,
+      ...(typeof framesAveraged === "number" ? { framesAveraged } : {}),
+    };
 
     const faceDoc = await FaceAnalysis.findOneAndUpdate(
       { sessionId: sessionDoc._id, userId: authUser.id },
@@ -86,15 +90,25 @@ export async function POST(req: Request) {
             faceCount: qualityChecks.faceCount,
             yawDeg: qualityChecks.yawDeg,
             pitchDeg: qualityChecks.pitchDeg,
+            rollDeg: qualityChecks.rollDeg,
             brightnessScore: qualityChecks.brightnessScore,
+            contrastScore: qualityChecks.contrastScore,
             sharpnessScore: qualityChecks.sharpnessScore,
             passed: true,
           },
-          ratios,
+          ratios: {
+            ...ratios,
+            jawTaper: ratios.jawTaper ?? Number(((ratios.foreheadToJaw + ratios.cheekboneToJaw) / 2).toFixed(3)),
+            chinSharpness: ratios.chinSharpness ?? Number(((150 - ratios.chinAngleDeg) / 50).toFixed(3)),
+          },
           estimatedFaceShape: estimation.estimatedFaceShape,
           secondaryFaceShape: estimation.secondaryFaceShape,
+          confidencePct: estimation.confidencePct,
+          secondaryConfidencePct: estimation.secondaryConfidencePct,
+          probabilitiesPct: estimation.probabilitiesPct,
+          captureQuality,
           confidence: estimation.confidence,
-          modelVersion: "mediapipe-face-landmarker-v1+geom-v1.1",
+          modelVersion: "mediapipe-face-landmarker-v1+gaussian-v2.0",
         },
       },
       { upsert: true, new: true }
@@ -105,6 +119,7 @@ export async function POST(req: Request) {
       estimation.estimatedFaceShape === "inconclusive"
         ? estimation.secondaryFaceShape
         : estimation.estimatedFaceShape;
+    sessionDoc.captureQuality = captureQuality;
     sessionDoc.status = "face_analyzed";
     await sessionDoc.save();
 
@@ -112,10 +127,15 @@ export async function POST(req: Request) {
       {
         faceAnalysisId: faceDoc._id.toString(),
         estimatedFaceShape: estimation.estimatedFaceShape,
+        primaryShape: estimation.primaryShape,
         secondaryFaceShape: estimation.secondaryFaceShape,
+        confidencePct: estimation.confidencePct,
+        secondaryConfidencePct: estimation.secondaryConfidencePct,
+        probabilitiesPct: estimation.probabilitiesPct,
         confidence: estimation.confidence,
         analysisQuality: estimation.analysisQuality,
         analysisQualityFactors: estimation.analysisQualityFactors,
+        captureQuality,
         isInconclusive: estimation.isInconclusive,
         needsUserConfirmation: estimation.needsUserConfirmation,
         reasoning: estimation.reasoning,

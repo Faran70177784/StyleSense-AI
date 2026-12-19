@@ -27,6 +27,17 @@ interface SessionDetail {
   faceAnalysis: {
     estimatedFaceShape: string;
     secondaryFaceShape?: string;
+    confidencePct?: number;
+    secondaryConfidencePct?: number;
+    probabilitiesPct?: Record<string, number>;
+    captureQuality?: {
+      score: number;
+      warnings: string[];
+      lightingOk: boolean;
+      poseOk: boolean;
+      framingOk?: boolean;
+      framesAveraged?: number;
+    };
     confidence: number;
     userCorrectedFaceShape?: string;
     ratios: {
@@ -252,17 +263,56 @@ export default function AnalysisReviewPage() {
               <>
                 <div className="mt-4 flex flex-wrap items-baseline gap-3">
                   <p className="font-display text-3xl font-semibold capitalize text-[#20211F]">
-                    {face.estimatedFaceShape}
+                    {face.estimatedFaceShape} Face
                   </p>
-                  {face.secondaryFaceShape && (
+                  {typeof face.confidencePct === "number" ? (
                     <p className="text-xs text-[#5F5E57]">
-                      Secondary similarity:{" "}
-                      <span className="font-semibold capitalize text-[#20211F]">
-                        {face.secondaryFaceShape}
+                      <span className="font-semibold text-[#20211F]">
+                        {face.confidencePct}% confidence
                       </span>
+                      {face.secondaryFaceShape && (
+                        <>
+                          {" · Secondary: "}
+                          <span className="font-semibold capitalize text-[#20211F]">
+                            {face.secondaryFaceShape}
+                            {typeof face.secondaryConfidencePct === "number"
+                              ? ` ${face.secondaryConfidencePct}%`
+                              : ""}
+                          </span>
+                        </>
+                      )}
                     </p>
+                  ) : (
+                    face.secondaryFaceShape && (
+                      <p className="text-xs text-[#5F5E57]">
+                        Secondary similarity:{" "}
+                        <span className="font-semibold capitalize text-[#20211F]">
+                          {face.secondaryFaceShape}
+                        </span>
+                      </p>
+                    )
                   )}
                 </div>
+
+                {face.captureQuality && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#5F5E57]">
+                    <span className="rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-2.5 py-0.5 font-semibold text-[#20211F]">
+                      Capture Quality: {face.captureQuality.score}/100
+                    </span>
+                    <span className="rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-2.5 py-0.5">
+                      Pose: {face.captureQuality.poseOk ? "Aligned (±12°)" : "Slight tilt"}
+                    </span>
+                    <span className="rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-2.5 py-0.5">
+                      Lighting: {face.captureQuality.lightingOk ? "Even" : "Uneven"}
+                    </span>
+                    {typeof face.captureQuality.framesAveraged === "number" &&
+                      face.captureQuality.framesAveraged > 1 && (
+                        <span className="rounded-full bg-[#737A66]/15 px-2.5 py-0.5 font-semibold text-[#565C4B]">
+                          {face.captureQuality.framesAveraged} frames averaged
+                        </span>
+                      )}
+                  </div>
+                )}
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                   <div className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
