@@ -13,6 +13,7 @@ export default function AssistantPage() {
   const [activeThread, setActiveThread] = useState<AssistantThreadView | null>(null);
   const [quota, setQuota] = useState<{ used: number; limit: number; remaining: number } | null>(null);
   const [profileSummary, setProfileSummary] = useState<{
+    latestSessionId?: string | null;
     faceShape?: string | null;
     hairTexture?: string;
     maintenanceLevel?: string;

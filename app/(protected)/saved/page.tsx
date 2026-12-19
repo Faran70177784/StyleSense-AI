@@ -308,6 +308,8 @@ export default function SavedStylesPage() {
                           maintenanceLevel: card.maintenanceLevel || "medium",
                           confirmedFaceShape: card.faceShapeEstimate,
                           hairCharacteristics: card.hairCharacteristics,
+                          hairColorTone: card.hairColorTone,
+                          barberBlueprint: card.barberBlueprint,
                           tryOnJobId: card.tryOnJobId,
                           tryOnPreviewUrl: card.tryOnPreviewUrl,
                           barberSpec: {

@@ -17,6 +17,8 @@ import {
 import { BarberCardModal, type BarberCardStyle } from "@/components/ui/BarberCardModal";
 import { FeedbackWidget } from "@/components/ui/FeedbackWidget";
 import { AnalysisStepper } from "@/components/ui/AnalysisStepper";
+import type { IBarberExecutionBlueprint } from "@/models/BarberCard";
+import type { IFaceEnhancementCoach, IStyleDecisionSummary } from "@/models/Recommendation";
 import type { IBarberSpec } from "@/models/Style";
 
 interface ScoreBreakdown {
@@ -50,6 +52,8 @@ interface RecItem {
   limitationsNote?: string | null;
   compatibleWithSelectedHairstyle?: boolean;
   barberCard: IBarberSpec;
+  decisionSummary?: IStyleDecisionSummary;
+  barberBlueprint?: IBarberExecutionBlueprint;
 }
 
 export default function RecommendationsPage() {
@@ -58,6 +62,7 @@ export default function RecommendationsPage() {
 
   const [category, setCategory] = useState<"men_hair" | "women_hair">("men_hair");
   const [profileSummary, setProfileSummary] = useState<SessionProfileSummary | null>(null);
+  const [faceCoach, setFaceCoach] = useState<IFaceEnhancementCoach | null>(null);
   const [hairRecs, setHairRecs] = useState<RecItem[]>([]);
   const [beardRecs, setBeardRecs] = useState<RecItem[]>([]);
   const [explanationSource, setExplanationSource] = useState("");
@@ -82,6 +87,7 @@ export default function RecommendationsPage() {
 
       setHairRecs(hairData.items || []);
       setProfileSummary(hairData.profile || null);
+      setFaceCoach(hairData.faceEnhancementCoach || null);
       setExplanationSource(hairData.explanationSource || "deterministic_fallback");
 
       if (targetCat === "men_hair") {
@@ -242,6 +248,55 @@ export default function RecommendationsPage() {
         </div>
       ) : (
         <>
+          {faceCoach && (
+            <section
+              aria-label="How to Enhance Your Facial Features"
+              className="space-y-4 rounded-3xl border border-[#B69A70]/45 bg-gradient-to-br from-[#242521] to-[#1A1B18] p-6 text-[#F7F5F0] shadow-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B69A70]">
+                    Face Proportion &amp; Grooming Coach
+                  </p>
+                  <h2 className="font-display mt-0.5 text-2xl font-semibold text-white">
+                    How to Enhance Your Facial Features
+                  </h2>
+                </div>
+                <span className="rounded-full border border-[#B69A70]/40 bg-white/10 px-3 py-1 text-[11px] font-semibold capitalize text-[#F7F5F0]">
+                  Profile: {faceCoach.faceShape}
+                </span>
+              </div>
+
+              {faceCoach.proportionInsights.length > 0 && (
+                <ul className="space-y-1 text-xs leading-relaxed text-[#F7F5F0]/85">
+                  {faceCoach.proportionInsights.map((insight) => (
+                    <li key={insight} className="flex items-start gap-2">
+                      <span className="mt-0.5 font-bold text-[#B69A70]">•</span>
+                      <span>{insight}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {faceCoach.actionableTips.map((tip) => (
+                  <div
+                    key={tip.area}
+                    className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-xs"
+                  >
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#B69A70]">
+                      {tip.area}
+                    </p>
+                    <p className="mt-1 font-semibold text-white">{tip.title}</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#F7F5F0]/80">
+                      {tip.guidance}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -250,16 +305,27 @@ export default function RecommendationsPage() {
                   Top Hairstyle Matches
                 </h2>
               </div>
-              {compareIds.length === 2 && (
-                <button
-                  type="button"
-                  onClick={() => setShowCompare(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#242521] px-4 py-2 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
-                >
-                  <Scale className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
-                  Compare Selected (2)
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {hairRecs.length >= 2 && (
+                  <Link
+                    href={`/tryon/${sessionId}?compare=1&lookA=${hairRecs[0].styleId}&lookB=${hairRecs[1].styleId}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#B69A70] bg-[#B69A70]/15 px-4 py-2 text-xs font-semibold text-[#20211F] hover:bg-[#B69A70]/25"
+                  >
+                    <Wand2 className="h-3.5 w-3.5 text-[#7A6136]" aria-hidden="true" />
+                    Compare Look A vs Look B in Try-On
+                  </Link>
+                )}
+                {compareIds.length === 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCompare(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#242521] px-4 py-2 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
+                  >
+                    <Scale className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
+                    Compare Selected (2)
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
@@ -298,6 +364,61 @@ export default function RecommendationsPage() {
                     </div>
                   </div>
 
+                  {/* Explicit Style Decision Predictions & Why This Suits You */}
+                  {item.decisionSummary && (
+                    <div className="mx-5 mb-4 space-y-2.5 rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-3.5 text-[11px]">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="rounded-xl bg-white p-2 ring-1 ring-[#E7E3DA]/70">
+                          <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                            Hair Size &amp; Length
+                          </span>
+                          <span className="mt-0.5 block font-medium text-[#20211F]">
+                            {item.decisionSummary.hairSizeAndLength.topLength}
+                          </span>
+                        </div>
+                        <div className="rounded-xl bg-white p-2 ring-1 ring-[#E7E3DA]/70">
+                          <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                            Shape &amp; Silhouette
+                          </span>
+                          <span className="mt-0.5 block font-medium text-[#20211F]">
+                            {item.decisionSummary.hairShapeAndSilhouette}
+                          </span>
+                        </div>
+                        <div className="rounded-xl bg-white p-2 ring-1 ring-[#E7E3DA]/70">
+                          <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                            Beard &amp; Mustache Pairing
+                          </span>
+                          <span className="mt-0.5 block font-medium text-[#20211F]">
+                            {item.decisionSummary.beardAndMustachePairing.beardStyle} ·{" "}
+                            {item.decisionSummary.beardAndMustachePairing.mustacheShape}
+                          </span>
+                        </div>
+                        <div className="rounded-xl bg-white p-2 ring-1 ring-[#E7E3DA]/70">
+                          <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                            Recommended Hair Tone
+                          </span>
+                          <span className="mt-0.5 block font-medium text-[#20211F]">
+                            {item.decisionSummary.hairColorTone.recommendedShade}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl bg-white p-2.5 ring-1 ring-[#E7E3DA]/70">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#737A66]">
+                          Why This Suits You
+                        </p>
+                        <ul className="mt-1 space-y-1 text-[#20211F]">
+                          {item.decisionSummary.whyThisSuitsYou.slice(0, 4).map((reason) => (
+                            <li key={reason} className="flex items-start gap-1.5">
+                              <span className="mt-0.5 font-bold text-[#737A66]">•</span>
+                              <span>{reason}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Transparent 5-Factor Breakdown */}
                   {item.scoreBreakdown && (
                     <div className="mx-5 mb-4 rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-3">
@@ -333,8 +454,12 @@ export default function RecommendationsPage() {
                           referenceImageUrl: item.referenceImageUrl,
                           maintenanceLevel: item.maintenanceLevel,
                           barberSpec: item.barberCard,
+                          hairColorTone: item.decisionSummary?.hairColorTone.recommendedShade,
+                          barberBlueprint: item.barberBlueprint,
                           confirmedFaceShape: profileSummary?.faceShape,
                           hairCharacteristics: traitLine,
+                          sessionId,
+                          hairstyleId: item.styleId,
                         })
                       }
                       className="inline-flex items-center gap-1.5 rounded-full bg-[#242521] px-4 py-1.5 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"
@@ -347,7 +472,7 @@ export default function RecommendationsPage() {
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#737A66]/40 bg-[#737A66]/10 px-4 py-1.5 text-xs font-semibold text-[#20211F] hover:bg-[#737A66]/20"
                     >
                       <Wand2 className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
-                      Colour Try-On
+                      Try-On Studio
                     </Link>
                     <button
                       type="button"
@@ -427,8 +552,12 @@ export default function RecommendationsPage() {
                             referenceImageUrl: b.referenceImageUrl,
                             maintenanceLevel: b.maintenanceLevel,
                             barberSpec: b.barberCard,
+                            hairColorTone: b.decisionSummary?.hairColorTone.recommendedShade,
+                            barberBlueprint: b.barberBlueprint,
                             confirmedFaceShape: profileSummary?.faceShape,
                             hairCharacteristics: traitLine,
+                            sessionId,
+                            beardStyleId: b.styleId,
                           })
                         }
                         className="flex-1 rounded-full bg-[#242521] px-3 py-1.5 text-xs font-semibold text-[#F7F5F0] hover:bg-[#2F312B]"

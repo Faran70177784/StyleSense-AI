@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Scissors, ShieldCheck } from "lucide-react";
+import { Scissors, ShieldCheck, MessageSquareQuote } from "lucide-react";
 import { executePublicSharedCardLookup } from "@/lib/barber-share-service";
 import { QrCodeSvg } from "@/components/ui/QrCodeSvg";
 import { PrintSharedCardButton } from "@/components/ui/PrintSharedCardButton";
@@ -106,6 +106,64 @@ export default async function PublicSharedCardPage({
                   {card.stylingInstructions}
                 </p>
               </div>
+
+              {card.barberBlueprint && (
+                <div className="space-y-3 rounded-2xl border border-[#B69A70]/45 bg-[#FCFBF8] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7A6136]">
+                      Step-by-Step Barber Execution Blueprint
+                    </p>
+                    {card.hairColorTone && (
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#20211F] ring-1 ring-[#E7E3DA]">
+                        Tone: {card.hairColorTone}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid gap-2.5 text-[11px] sm:grid-cols-2">
+                    <div className="rounded-xl bg-white p-2.5 ring-1 ring-[#E7E3DA]/80">
+                      <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                        Clipper Guard Progression
+                      </span>
+                      <p className="mt-0.5 leading-relaxed text-[#20211F]">
+                        {card.barberBlueprint.clipperGuardProgression}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white p-2.5 ring-1 ring-[#E7E3DA]/80">
+                      <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                        Top Scissor &amp; Texturizing
+                      </span>
+                      <p className="mt-0.5 leading-relaxed text-[#20211F]">
+                        {card.barberBlueprint.topScissorTechnique}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white p-2.5 ring-1 ring-[#E7E3DA]/80">
+                      <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                        Hairline, Sideburns &amp; Nape
+                      </span>
+                      <p className="mt-0.5 leading-relaxed text-[#20211F]">
+                        {card.barberBlueprint.hairlineAndNape}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white p-2.5 ring-1 ring-[#E7E3DA]/80">
+                      <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                        Beard &amp; Mustache Trim
+                      </span>
+                      <p className="mt-0.5 leading-relaxed text-[#20211F]">
+                        {card.barberBlueprint.beardAndMustacheTrim}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-[#242521] p-3.5 text-[#F7F5F0]">
+                    <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#B69A70]">
+                      <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
+                      Read This to Your Barber
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#F7F5F0]">
+                      {card.barberBlueprint.readThisToBarber}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {card.barberNotes && (
                 <div className="rounded-2xl border border-[#B69A70]/40 bg-[#B69A70]/10 p-4">

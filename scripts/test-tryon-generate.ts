@@ -235,14 +235,21 @@ async function run() {
   assert.equal(corruptRes.body.code, "INVALID_PROVIDER_OUTPUT");
   console.log("  PASS [7] Corrupt external provider bytes rejected -> 502 INVALID_PROVIDER_OUTPUT");
 
-  // 8. End-to-end mocked configured provider success -> 201 Created
+  // 8. End-to-end mocked configured provider success -> 201 Created (Look A vs Look B slot persistence)
   let capturedJobSaved = false;
-  let capturedJobPayload: { hairstyleName?: string; beardName?: string } = {};
+  let capturedJobPayload: {
+    hairstyleName?: string;
+    beardName?: string;
+    lookSlot?: string;
+    targetColorName?: string;
+  } = {};
   const successRes = await executeTryOnGenerate(
     {
       analysisId: "507f1f77bcf86cd799439012",
       hairstyleId: VALID_STYLE._id,
       beardId: VALID_BEARD._id,
+      lookSlot: "A",
+      targetColorName: "Warm Chestnut",
       customNotes: "Keep natural hairline sharp",
       resizedImageBase64: base64,
     },
@@ -252,6 +259,8 @@ async function run() {
         capturedJobPayload = {
           hairstyleName: data.hairstyleName,
           beardName: data.beardName,
+          lookSlot: data.lookSlot,
+          targetColorName: data.targetColorName,
         };
         return { id: "507f1f77bcf86cd799439077", privateRoute: null };
       },
@@ -261,22 +270,53 @@ async function run() {
   assert.equal(successRes.body.isLiveGenerative, true);
   assert.equal(successRes.body.provider, "cloudflare-flux2-klein-4b");
   assert.equal(successRes.body.quotaRemaining, 4);
+  assert.equal(successRes.body.lookSlot, "A");
+  assert.equal(successRes.body.targetColorName, "Warm Chestnut");
   assert.equal(capturedJobSaved, true);
   assert.equal(capturedJobPayload.hairstyleName, "French Crop with Low Taper");
   assert.equal(capturedJobPayload.beardName, "Short Boxed Beard");
-  console.log("  PASS [8] Mocked generative provider succeeds -> 201 Created with TryOnJob persistence");
+  assert.equal(capturedJobPayload.lookSlot, "A");
+  assert.equal(capturedJobPayload.targetColorName, "Warm Chestnut");
 
-  // 9. Identity-preserving prompt check + zero-budget safe capabilities check
+  // Verify Look B slot persistence cleanly
+  const lookBRes = await executeTryOnGenerate(
+    {
+      analysisId: "507f1f77bcf86cd799439012",
+      hairstyleId: VALID_STYLE._id,
+      lookSlot: "B",
+      targetColorName: "Rich Espresso",
+      resizedImageBase64: base64,
+    },
+    makeBaseDeps({
+      persistTryOnJob: async (data) => {
+        assert.equal(data.lookSlot, "B");
+        assert.equal(data.targetColorName, "Rich Espresso");
+        return { id: "507f1f77bcf86cd799439078", privateRoute: null };
+      },
+    })
+  );
+  assert.equal(lookBRes.status, 201);
+  assert.equal(lookBRes.body.lookSlot, "B");
+  console.log("  PASS [8] Mocked generative provider succeeds -> 201 Created with Look A/B & TryOnJob persistence");
+
+  // 9. Identity-preserving prompt check (size/length, silhouette, beard+mustache, color) + zero-budget flag check
   const promptText = buildIdentityPreservingTryOnPrompt({
     hairstyleName: VALID_STYLE.name,
     barberSpec: VALID_STYLE.barberSpec,
-    beardName: "Clean-Shaven",
+    hairLengthSize: VALID_STYLE.barberSpec.topLength,
+    hairSilhouette: VALID_STYLE.barberSpec.topStyle,
+    targetColorName: "Warm Chestnut",
+    beardName: VALID_BEARD.name,
+    beardDetails: VALID_BEARD.barberSpec.beardDetails,
     faceShape: "oval",
     hairTexture: "wavy",
     customNotes: "Matte clay finish",
   });
   assert.ok(promptText.includes("exact person in the reference photo"));
-  assert.ok(promptText.includes("clean-shaven"));
+  assert.ok(promptText.includes("1.5 - 2 inches on top"));
+  assert.ok(promptText.includes("Short Boxed Beard"));
+  assert.ok(promptText.includes("mustache"));
+  assert.ok(promptText.includes("Warm Chestnut"));
   assert.ok(promptText.includes("Matte clay finish"));
 
   const originalFlag = process.env.ENABLE_EXPERIMENTAL_FLUX2_TRYON;
@@ -286,9 +326,9 @@ async function run() {
   assert.equal(caps.providerConfigured, false);
   if (originalFlag === undefined) delete process.env.ENABLE_EXPERIMENTAL_FLUX2_TRYON;
   else process.env.ENABLE_EXPERIMENTAL_FLUX2_TRYON = originalFlag;
-  console.log("  PASS [9] Prompt builder and zero-budget feature-flag capability checks passed");
+  console.log("  PASS [9] Explicit FLUX prompt (length, silhouette, beard/mustache, tone) & zero-budget capability checks passed");
 
-  console.log("\nAll 9 generative try-on tests passed!");
+  console.log("\nAll 9 generative try-on & Look A/B tests passed!");
 }
 
 run().catch((err) => {

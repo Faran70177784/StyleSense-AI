@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookmarkPlus, Check, Copy, Link2, Printer, RefreshCw, Scissors, ShieldOff, X } from "lucide-react";
+import { BookmarkPlus, Check, Copy, Link2, MessageSquareQuote, Printer, RefreshCw, Scissors, ShieldOff, X } from "lucide-react";
 import { QrCodeSvg } from "@/components/ui/QrCodeSvg";
+import { buildBarberExecutionBlueprint } from "@/lib/recommender";
+import type { IBarberExecutionBlueprint } from "@/models/BarberCard";
 import type { IBarberSpec } from "@/models/Style";
 
 export interface BarberCardStyle {
@@ -15,6 +17,8 @@ export interface BarberCardStyle {
   referenceImageUrl: string;
   maintenanceLevel: string;
   barberSpec: IBarberSpec;
+  hairColorTone?: string | null;
+  barberBlueprint?: IBarberExecutionBlueprint | null;
   confirmedFaceShape?: string | null;
   hairCharacteristics?: string | null;
   sessionId?: string | null;
@@ -62,6 +66,15 @@ export function BarberCardModal({
 
   if (!style || !mounted) return null;
 
+  const resolvedBlueprint: IBarberExecutionBlueprint | null = style
+    ? style.barberBlueprint?.readThisToBarber
+      ? style.barberBlueprint
+      : buildBarberExecutionBlueprint(
+          { name: style.name, category: style.category, barberSpec: style.barberSpec },
+          { faceShape: style.confirmedFaceShape }
+        )
+    : null;
+
   function formatPlainTextInstructions(s: BarberCardStyle): string {
     const lines = [
       `StyleSense AI — Barber & Salon Reference Card`,
@@ -69,6 +82,7 @@ export function BarberCardModal({
     ];
     if (s.confirmedFaceShape) lines.push(`Face Shape Profile: ${s.confirmedFaceShape}`);
     if (s.hairCharacteristics) lines.push(`Hair Traits: ${s.hairCharacteristics}`);
+    if (s.hairColorTone) lines.push(`Hair Color Tone: ${s.hairColorTone}`);
     lines.push(
       `Top Style: ${s.barberSpec.topStyle}`,
       `Top Length: ${s.barberSpec.topLength}`,
@@ -78,6 +92,15 @@ export function BarberCardModal({
     );
     if (s.barberSpec.beardDetails) {
       lines.push(`Beard: ${s.barberSpec.beardDetails}`);
+    }
+    if (resolvedBlueprint) {
+      lines.push(
+        `Clipper Guard Progression: ${resolvedBlueprint.clipperGuardProgression}`,
+        `Top Scissor Technique: ${resolvedBlueprint.topScissorTechnique}`,
+        `Hairline, Sideburns & Nape: ${resolvedBlueprint.hairlineAndNape}`,
+        `Beard & Mustache Trim: ${resolvedBlueprint.beardAndMustacheTrim}`,
+        `Read This to Your Barber: ${resolvedBlueprint.readThisToBarber}`
+      );
     }
     lines.push(`Styling Instructions: ${s.barberSpec.stylingInstructions}`);
     return lines.join("\n");
@@ -112,6 +135,8 @@ export function BarberCardModal({
           faceShapeEstimate: style.confirmedFaceShape || undefined,
           hairCharacteristics: style.hairCharacteristics || undefined,
           maintenancePreference: style.maintenanceLevel,
+          hairColorTone: style.hairColorTone || undefined,
+          barberBlueprint: resolvedBlueprint || undefined,
           topStyle: style.barberSpec.topStyle,
           topLength: style.barberSpec.topLength,
           sideStyle: style.barberSpec.sideStyle,
@@ -277,6 +302,67 @@ export function BarberCardModal({
               {style.barberSpec.stylingInstructions}
             </p>
           </div>
+
+          {/* Step-by-Step Barber Execution Blueprint + Read This to Your Barber */}
+          {resolvedBlueprint && (
+            <div className="space-y-3 rounded-2xl border border-[#B69A70]/45 bg-[#FCFBF8] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7A6136]">
+                  Step-by-Step Barber Execution Blueprint
+                </p>
+                {style.hairColorTone && (
+                  <span className="rounded-full bg-[#F7F5F0] px-2.5 py-0.5 text-[10px] font-semibold text-[#20211F] ring-1 ring-[#E7E3DA]">
+                    Tone: {style.hairColorTone}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid gap-2.5 text-[11px] sm:grid-cols-2">
+                <div className="rounded-xl bg-white p-2.5 ring-1 ring-[#E7E3DA]/80">
+                  <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                    Clipper Guard Progression
+                  </span>
+                  <p className="mt-0.5 leading-relaxed text-[#20211F]">
+                    {resolvedBlueprint.clipperGuardProgression}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-white p-2.5 ring-1 ring-[#E7E3DA]/80">
+                  <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                    Top Scissor &amp; Texturizing
+                  </span>
+                  <p className="mt-0.5 leading-relaxed text-[#20211F]">
+                    {resolvedBlueprint.topScissorTechnique}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-white p-2.5 ring-1 ring-[#E7E3DA]/80">
+                  <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                    Hairline, Sideburns &amp; Nape
+                  </span>
+                  <p className="mt-0.5 leading-relaxed text-[#20211F]">
+                    {resolvedBlueprint.hairlineAndNape}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-white p-2.5 ring-1 ring-[#E7E3DA]/80">
+                  <span className="block text-[10px] font-semibold uppercase text-[#5F5E57]">
+                    Beard &amp; Mustache Trim
+                  </span>
+                  <p className="mt-0.5 leading-relaxed text-[#20211F]">
+                    {resolvedBlueprint.beardAndMustacheTrim}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#242521]/15 bg-[#242521] p-3.5 text-[#F7F5F0]">
+                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#B69A70]">
+                  <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
+                  Read This to Your Barber
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#F7F5F0]">
+                  {resolvedBlueprint.readThisToBarber}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Shareable Link & QR Code (Read-only consultation link, zero PII) */}
           {cardId && (

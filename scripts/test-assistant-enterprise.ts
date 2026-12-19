@@ -8,6 +8,12 @@ import {
   type AssistantServiceDeps,
 } from "../lib/assistant-service";
 import { buildDeterministicStylistFallback } from "../lib/ai";
+import {
+  buildBarberExecutionBlueprint,
+  buildFaceEnhancementCoach,
+  buildStyleDecisionSummary,
+  type RankedStyleResult,
+} from "../lib/recommender";
 import { sanitizeUserAssistantInput } from "../lib/prompts";
 import {
   computeTrimMetrics,
@@ -282,7 +288,87 @@ async function run() {
   assert.ok(qr.modules.size >= 21);
   console.log("  PASS [5] Shareable Barber Card enable/PII-strip/revoke-404 and QR matrix verified");
 
-  console.log("\nAll 5 Enterprise v2 security & feature test suites passed!");
+  // 6. v3 Decision Engine, Face Enhancement Coach & Barber Execution Blueprint
+  const rankedSample = {
+    style: {
+      _id: "507f1f77bcf86cd799439021",
+      slug: "textured-crop-mid-fade",
+      name: "Textured Crop with Mid Fade",
+      category: "men_hair",
+      maintenanceLevel: "low",
+      suitableFaceShapes: ["oval", "round"],
+      suitableTextures: ["wavy", "straight"],
+      suitableLengths: ["short", "medium"],
+      suitableDensities: ["medium", "thick"],
+      styleVibes: ["modern"],
+      pairedBeardSlugs: ["short-boxed-beard"],
+      description: "Clean crop",
+      referenceImageUrl: "/images/placeholders/men-hair-placeholder.svg",
+      inpaintingPromptHint: "textured crop",
+      barberSpec: SAMPLE_CONTEXT.catalogueStyles[0].barberSpec,
+    },
+    rank: 1,
+    matchScore: 95,
+    scoreBreakdown: {
+      faceShape: 30,
+      hairTexture: 25,
+      lengthAndDensity: 20,
+      maintenance: 15,
+      vibeAndPairing: 5,
+    },
+    unknownTraitsUsed: [],
+    deterministicExplanation: "Balanced crop",
+  } as unknown as RankedStyleResult;
+  const decision = buildStyleDecisionSummary(rankedSample, {
+    faceShape: "oval",
+    hairTexture: "wavy",
+    hairLength: "medium",
+    hairDensity: "medium",
+    maintenanceLevel: "low",
+    styleVibe: "modern",
+    ratios: { lengthToWidth: 1.32, foreheadToJaw: 1.04, cheekboneToJaw: 1.08, chinAngleDeg: 112 },
+  });
+  assert.ok(decision.hairSizeAndLength.topLength.includes("1.5"));
+  assert.ok(decision.beardAndMustachePairing.mustacheShape.length > 5);
+  assert.ok(decision.hairColorTone.recommendedShade.length > 3);
+  assert.equal(decision.whyThisSuitsYou.length, 4);
+
+  const coach = buildFaceEnhancementCoach("diamond", { lengthToWidth: 1.38, foreheadToJaw: 0.94, cheekboneToJaw: 1.18 });
+  assert.equal(coach.actionableTips.length, 5);
+  assert.ok(coach.proportionInsights.some((p) => p.includes("1.38")));
+
+  const blueprint = buildBarberExecutionBlueprint(SAMPLE_CONTEXT.catalogueStyles[0], {
+    beardName: "Short Boxed Beard",
+    faceShape: "oval",
+  });
+  assert.ok(blueprint.clipperGuardProgression.includes("#"));
+  assert.ok(blueprint.readThisToBarber.includes("Textured Crop with Mid Fade"));
+  console.log("  PASS [6] v3 Decision Engine, Face Enhancement Coach & Barber Execution Blueprint verified");
+
+  // 7. v3 Multi-turn AI Stylist memory & contextual quick-asks
+  const richCtx = {
+    ...SAMPLE_CONTEXT,
+    faceRatios: { lengthToWidth: 1.32, foreheadToJaw: 1.04, cheekboneToJaw: 1.08, chinAngleDeg: 112 },
+  };
+  const suitReply = buildDeterministicStylistFallback("Why does my top style suit my face?", richCtx);
+  assert.ok(suitReply.reply.includes("1.32") && suitReply.recommendedStyleSlugs.includes("textured-crop-mid-fade"));
+
+  const multiTurnReply = buildDeterministicStylistFallback(
+    "How should I trim my mustache with this beard?",
+    richCtx,
+    [
+      { role: "user", content: "Why does my top style suit my face?" },
+      { role: "assistant", content: suitReply.reply },
+    ]
+  );
+  assert.ok(multiTurnReply.reply.includes("Continuing from our earlier styling notes"));
+  assert.ok(multiTurnReply.actionableSteps.some((s) => s.toLowerCase().includes("mustache")));
+
+  const barberScriptReply = buildDeterministicStylistFallback("Write exact instructions for my barber", richCtx);
+  assert.ok(Boolean(barberScriptReply.suggestedCardDraft?.barberBlueprint?.readThisToBarber));
+  console.log("  PASS [7] v3 Multi-turn Stylist memory, jawline coaching & barber blueprint draft verified");
+
+  console.log("\nAll 7 Enterprise v2 & Stylist v3 test suites passed!");
 }
 
 run().catch((err) => {

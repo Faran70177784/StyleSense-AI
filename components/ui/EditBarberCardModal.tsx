@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Loader2, Scissors, X } from "lucide-react";
 
+import type { IBarberExecutionBlueprint } from "@/models/BarberCard";
+
 export interface EditableBarberCard {
   _id: string;
   title?: string;
@@ -19,6 +21,8 @@ export interface EditableBarberCard {
   beardDetails?: string;
   stylingInstructions: string;
   barberNotes?: string;
+  hairColorTone?: string;
+  barberBlueprint?: IBarberExecutionBlueprint;
   referenceImageUrl?: string;
   tryOnJobId?: string;
   tryOnPreviewUrl?: string;
@@ -45,6 +49,8 @@ export function EditBarberCardModal({
   const [beardDetails, setBeardDetails] = useState("");
   const [stylingInstructions, setStylingInstructions] = useState("");
   const [barberNotes, setBarberNotes] = useState("");
+  const [hairColorTone, setHairColorTone] = useState("");
+  const [readThisToBarber, setReadThisToBarber] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -59,6 +65,8 @@ export function EditBarberCardModal({
     setBeardDetails(card.beardDetails || "");
     setStylingInstructions(card.stylingInstructions);
     setBarberNotes(card.barberNotes || "");
+    setHairColorTone(card.hairColorTone || "");
+    setReadThisToBarber(card.barberBlueprint?.readThisToBarber || "");
     setError("");
   }, [card]);
 
@@ -83,6 +91,25 @@ export function EditBarberCardModal({
           beardDetails,
           stylingInstructions,
           barberNotes,
+          hairColorTone: hairColorTone.trim() || undefined,
+          barberBlueprint: readThisToBarber.trim()
+            ? {
+                clipperGuardProgression:
+                  card.barberBlueprint?.clipperGuardProgression ||
+                  `${fadeType} around temples and sides`,
+                topScissorTechnique:
+                  card.barberBlueprint?.topScissorTechnique ||
+                  `${topLength} with ${topStyle}`,
+                hairlineAndNape:
+                  card.barberBlueprint?.hairlineAndNape ||
+                  `${sideStyle}; ${backStyle}`,
+                beardAndMustacheTrim:
+                  card.barberBlueprint?.beardAndMustacheTrim ||
+                  beardDetails ||
+                  "Clean jawline and tapered sideburns",
+                readThisToBarber: readThisToBarber.trim(),
+              }
+            : undefined,
         }),
       });
       const data = await res.json();
@@ -240,6 +267,36 @@ export function EditBarberCardModal({
               minLength={5}
               value={stylingInstructions}
               onChange={(e) => setStylingInstructions(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="edit-card-tone" className="block font-semibold text-[#20211F]">
+              Hair Color Tone (optional)
+            </label>
+            <input
+              id="edit-card-tone"
+              type="text"
+              maxLength={140}
+              value={hairColorTone}
+              onChange={(e) => setHairColorTone(e.target.value)}
+              placeholder="e.g., Rich Espresso or Natural Dark Brown"
+              className="mt-1 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="edit-card-script" className="block font-semibold text-[#20211F]">
+              &ldquo;Read This to Your Barber&rdquo; Script (optional)
+            </label>
+            <textarea
+              id="edit-card-script"
+              rows={2}
+              maxLength={600}
+              value={readThisToBarber}
+              onChange={(e) => setReadThisToBarber(e.target.value)}
+              placeholder="2-sentence chairside barber script..."
               className="mt-1 w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2 text-sm text-[#20211F] focus:border-[#737A66] focus:bg-white focus:outline-none"
             />
           </div>

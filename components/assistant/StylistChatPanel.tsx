@@ -10,15 +10,17 @@ import {
   Loader2,
   Send,
   Sparkles,
+  Wand2,
 } from "lucide-react";
 import { BarberCardModal, type BarberCardStyle } from "@/components/ui/BarberCardModal";
+import type { IBarberExecutionBlueprint } from "@/models/BarberCard";
 import type { IBarberSpec } from "@/models/Style";
 
 const STARTER_CHIPS = [
-  "Build my 5-min morning routine",
-  "What should I tell my barber?",
-  "Best styles for humidity",
-  "Compare my top 2 matches",
+  "Why does my top style suit my face?",
+  "How can I enhance my jawline & features?",
+  "Write exact instructions for my barber",
+  "Compare my Top 2 looks",
 ];
 
 export interface AssistantMessageView {
@@ -30,6 +32,7 @@ export interface AssistantMessageView {
     title: string;
     hairstyleName: string;
     beardStyleName?: string;
+    hairColorTone?: string;
     topStyle: string;
     topLength: string;
     sideStyle: string;
@@ -38,6 +41,7 @@ export interface AssistantMessageView {
     beardDetails?: string;
     stylingInstructions: string;
     barberNotes?: string;
+    barberBlueprint?: IBarberExecutionBlueprint;
   };
   modelUsed?: string;
   source?: string;
@@ -51,11 +55,13 @@ export interface AssistantThreadView {
 }
 
 export interface ReferencedStyleItem {
+  _id?: string;
   slug: string;
   name: string;
   category: string;
   maintenanceLevel: string;
   barberSpec: IBarberSpec;
+  barberBlueprint?: IBarberExecutionBlueprint;
 }
 
 export function StylistChatPanel({
@@ -69,6 +75,7 @@ export function StylistChatPanel({
   thread: AssistantThreadView | null;
   quota: { used: number; limit: number; remaining: number } | null;
   profileSummary?: {
+    latestSessionId?: string | null;
     faceShape?: string | null;
     hairTexture?: string;
     maintenanceLevel?: string;
@@ -127,7 +134,11 @@ export function StylistChatPanel({
       const res = await fetch("/api/barber-cards", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(msg.suggestedCardDraft),
+        body: JSON.stringify({
+          ...msg.suggestedCardDraft,
+          faceShapeEstimate: profileSummary?.faceShape || undefined,
+          sessionId: profileSummary?.latestSessionId || undefined,
+        }),
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
@@ -285,6 +296,10 @@ export function StylistChatPanel({
                                     : "/images/placeholders/men-hair-placeholder.svg",
                                 maintenanceLevel: styleItem.maintenanceLevel,
                                 barberSpec: styleItem.barberSpec,
+                                barberBlueprint: styleItem.barberBlueprint,
+                                confirmedFaceShape: profileSummary?.faceShape,
+                                sessionId: profileSummary?.latestSessionId,
+                                hairstyleId: styleItem._id,
                               })
                             }
                             className="inline-flex items-center gap-1 rounded-full border border-[#B69A70]/60 bg-[#B69A70]/10 px-2.5 py-1 text-[11px] font-semibold text-[#20211F] hover:bg-[#B69A70]/25"
@@ -298,7 +313,9 @@ export function StylistChatPanel({
                   )}
 
                   {msg.role === "assistant" &&
-                    (msg.suggestedCardDraft || (msg.actionableSteps && msg.actionableSteps.length > 0)) && (
+                    (msg.suggestedCardDraft ||
+                      (msg.actionableSteps && msg.actionableSteps.length > 0) ||
+                      (msg.recommendedStyleSlugs && msg.recommendedStyleSlugs.length > 0)) && (
                       <div className="mt-3 flex flex-wrap gap-2 border-t border-[#E7E3DA] pt-2.5">
                         {msg.suggestedCardDraft && (
                           <button
@@ -313,12 +330,30 @@ export function StylistChatPanel({
                               <BookmarkPlus className="h-3 w-3 text-[#565C4B]" aria-hidden="true" />
                             )}
                             {savedCardMsgIdx[idx] === "saved"
-                              ? "Saved Consultation Card"
+                              ? "Applied to Barber Card"
                               : savedCardMsgIdx[idx] === "saving"
-                              ? "Saving Card..."
-                              : "Save as Consultation Card"}
+                              ? "Applying Card..."
+                              : "Apply to Barber Card"}
                           </button>
                         )}
+                        {(() => {
+                          const firstSlug = msg.recommendedStyleSlugs?.[0];
+                          const matchedRef = firstSlug ? referencedStylesMap[firstSlug] : undefined;
+                          const targetHref = profileSummary?.latestSessionId
+                            ? `/tryon/${profileSummary.latestSessionId}${
+                                matchedRef?._id ? `?styleId=${matchedRef._id}` : ""
+                              }`
+                            : "/analyze";
+                          return (
+                            <Link
+                              href={targetHref}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#737A66]/45 bg-[#737A66]/10 px-3 py-1 text-[11px] font-semibold text-[#20211F] hover:bg-[#737A66]/20"
+                            >
+                              <Wand2 className="h-3 w-3 text-[#565C4B]" aria-hidden="true" />
+                              Preview This Look in Try-On
+                            </Link>
+                          );
+                        })()}
                         {msg.actionableSteps && msg.actionableSteps.length > 0 && (
                           <button
                             type="button"
