@@ -6,6 +6,7 @@ import {
 } from "@/lib/ai";
 import { ensureCatalogueSeeded } from "@/lib/catalogue-seed";
 import { connectDB } from "@/lib/db";
+import { buildBarberExecutionBlueprint, buildFaceEnhancementCoach } from "@/lib/recommender";
 import {
   consumeAtomicDailyQuota,
   DAILY_ASSISTANT_MESSAGE_LIMIT,
@@ -150,22 +151,49 @@ function defaultDeps(): AssistantServiceDeps {
         .filter((x) => Boolean(x.slug));
 
       const traits = hair?.userConfirmed ?? hair?.aiEstimates;
+      const faceShape =
+        latestSession?.confirmedFaceShape ||
+        face?.userCorrectedFaceShape ||
+        face?.estimatedFaceShape ||
+        null;
+      const coach = buildFaceEnhancementCoach(faceShape || "oval", face?.ratios);
 
       return {
-        faceShape:
-          latestSession?.confirmedFaceShape ||
-          face?.userCorrectedFaceShape ||
-          face?.estimatedFaceShape ||
-          null,
+        latestSessionId: targetSessionId ?? null,
+        faceShape,
+        faceRatios: face?.ratios
+          ? {
+              lengthToWidth: face.ratios.lengthToWidth,
+              foreheadToJaw: face.ratios.foreheadToJaw,
+              cheekboneToJaw: face.ratios.cheekboneToJaw,
+              chinAngleDeg: face.ratios.chinAngleDeg,
+            }
+          : null,
+        faceEnhancementSummary: coach.actionableTips
+          .slice(0, 3)
+          .map((t) => `${t.area}: ${t.guidance}`)
+          .join(" "),
         hairTexture: traits?.hairTexture || "unknown",
         hairLength: traits?.hairLength || "unknown",
         hairDensity: traits?.hairDensity || "unknown",
         maintenanceLevel: prefs?.maintenanceLevel || "medium",
         styleVibe: prefs?.styleVibe || "modern",
         genderFocus,
-        topRecommendations,
+        topRecommendations: topRecommendations.map((tr) => {
+          const matched = prioritizedStyles.find((ps) => ps.slug === tr.slug);
+          return {
+            ...tr,
+            readThisToBarber: matched
+              ? buildBarberExecutionBlueprint(
+                  { name: matched.name, category: matched.category, barberSpec: matched.barberSpec },
+                  { faceShape }
+                ).readThisToBarber
+              : undefined,
+          };
+        }),
         savedCardNames: cards.map((c) => c.title || c.hairstyleName),
         catalogueStyles: prioritizedStyles.map((s) => ({
+          _id: s._id.toString(),
           slug: s.slug,
           name: s.name,
           category: s.category,
@@ -263,6 +291,7 @@ export async function executeAssistantGet(
       threads,
       quota,
       profileSummary: {
+        latestSessionId: context.latestSessionId ?? null,
         faceShape: context.faceShape,
         hairTexture: context.hairTexture,
         maintenanceLevel: context.maintenanceLevel,
@@ -343,9 +372,15 @@ export async function executeAssistantPost(
     return { status: 404, body: { error: "Conversation thread not found.", code: "NOT_FOUND" } };
   }
 
-  const referencedStyles = context.catalogueStyles.filter((s) =>
-    replyResult.recommendedStyleSlugs.includes(s.slug)
-  );
+  const referencedStyles = context.catalogueStyles
+    .filter((s) => replyResult.recommendedStyleSlugs.includes(s.slug))
+    .map((s) => ({
+      ...s,
+      barberBlueprint: buildBarberExecutionBlueprint(
+        { name: s.name, category: s.category, barberSpec: s.barberSpec },
+        { faceShape: context.faceShape }
+      ),
+    }));
 
   return {
     status: 201,
@@ -353,6 +388,7 @@ export async function executeAssistantPost(
       thread: updatedThread,
       latestReply: replyResult,
       referencedStyles,
+      latestSessionId: context.latestSessionId ?? null,
       quota: {
         used: quota.used,
         limit: quota.limit,

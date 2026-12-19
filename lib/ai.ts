@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { buildBarberExecutionBlueprint, buildFaceEnhancementCoach } from "@/lib/recommender";
 import {
   RECOMMENDATION_EXPLANATION_PROMPT,
   EXPLANATION_PROMPT_VERSION,
@@ -258,6 +259,7 @@ export const AssistantCardDraftSchema = z.object({
   title: z.string().trim().min(2).max(120),
   hairstyleName: z.string().trim().min(2).max(100),
   beardStyleName: optStr(100),
+  hairColorTone: optStr(140),
   topStyle: z.string().trim().min(2).max(200),
   topLength: z.string().trim().min(1).max(120),
   sideStyle: z.string().trim().min(2).max(200),
@@ -266,6 +268,16 @@ export const AssistantCardDraftSchema = z.object({
   beardDetails: optStr(300),
   stylingInstructions: z.string().trim().min(5).max(800),
   barberNotes: optStr(400),
+  barberBlueprint: z
+    .object({
+      clipperGuardProgression: z.string().trim().min(2).max(300),
+      topScissorTechnique: z.string().trim().min(2).max(300),
+      hairlineAndNape: z.string().trim().min(2).max(300),
+      beardAndMustacheTrim: z.string().trim().min(2).max(300),
+      readThisToBarber: z.string().trim().min(5).max(600),
+    })
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 export const AssistantOutputSchema = z.object({
@@ -286,16 +298,30 @@ export const AssistantOutputSchema = z.object({
 export type AssistantStructuredOutput = z.infer<typeof AssistantOutputSchema>;
 
 export interface StylistAssistantContext {
+  latestSessionId?: string | null;
   faceShape: string | null;
+  faceRatios?: {
+    lengthToWidth?: number;
+    foreheadToJaw?: number;
+    cheekboneToJaw?: number;
+    chinAngleDeg?: number;
+  } | null;
+  faceEnhancementSummary?: string | null;
   hairTexture: string;
   hairLength: string;
   hairDensity: string;
   maintenanceLevel: string;
   styleVibe: string;
   genderFocus: "mens" | "womens" | "all";
-  topRecommendations: Array<{ slug: string; name: string; matchScore?: number }>;
+  topRecommendations: Array<{
+    slug: string;
+    name: string;
+    matchScore?: number;
+    readThisToBarber?: string;
+  }>;
   savedCardNames: string[];
   catalogueStyles: Array<{
+    _id?: string;
     slug: string;
     name: string;
     category: string;
@@ -459,7 +485,8 @@ async function callOpenAITextModel(userPrompt: string, timeoutMs = 14000): Promi
 
 export function buildDeterministicStylistFallback(
   sanitizedQuery: string,
-  context: StylistAssistantContext
+  context: StylistAssistantContext,
+  history: Array<{ role: "user" | "assistant"; content: string }> = []
 ): StylistAssistantResult {
   const q = sanitizedQuery.toLowerCase();
   const shapeLabel = context.faceShape ? `${context.faceShape} face profile` : "balanced facial profile";
@@ -476,6 +503,55 @@ export function buildDeterministicStylistFallback(
   const primary = topTwo[0] ?? context.catalogueStyles[0];
   const secondary = topTwo[1] ?? context.catalogueStyles[1];
   const pickedSlugs = [primary?.slug, secondary?.slug].filter((v): v is string => Boolean(v));
+  const primaryBlueprint = primary
+    ? buildBarberExecutionBlueprint(
+        { name: primary.name, category: primary.category, barberSpec: primary.barberSpec },
+        { faceShape: context.faceShape }
+      )
+    : undefined;
+  const coach = buildFaceEnhancementCoach(context.faceShape || "oval", context.faceRatios ?? undefined);
+  const ratioNote = context.faceRatios?.lengthToWidth
+    ? ` (length-to-width ${context.faceRatios.lengthToWidth.toFixed(2)}, forehead-to-jaw ${(context.faceRatios.foreheadToJaw ?? 1).toFixed(2)})`
+    : "";
+  const turnNote = history.length > 0 ? " Continuing from our earlier styling notes: " : "";
+
+  if ((q.includes("suit") || q.includes("why")) && primary) {
+    return {
+      reply: `${turnNote}${primary.name} suits your ${shapeLabel}${ratioNote} because ${primary.barberSpec.topStyle.toLowerCase()} balances crown proportion while ${primary.barberSpec.sideStyle.toLowerCase()} prevents unwanted width at the temples. With ${textureLabel} hair at ${context.maintenanceLevel} upkeep, it naturally settles into shape with minimal product.`,
+      recommendedStyleSlugs: pickedSlugs,
+      actionableSteps: [
+        `Proportion fit: ${primary.barberSpec.topLength} works harmoniously with your ${shapeLabel}`,
+        `Texture harmony: ${primary.barberSpec.stylingInstructions}`,
+        `Taper frame: ${primary.barberSpec.fadeType} keeps ear and temple geometry sharp`,
+      ],
+      modelUsed: "grounded-stylist-engine-v1.0",
+      source: "deterministic_fallback",
+    };
+  }
+
+  if (q.includes("jawline") || q.includes("enhance") || q.includes("feature")) {
+    return {
+      reply: `${turnNote}To sharpen your jawline and facial balance for a ${shapeLabel}${ratioNote}, focus structure along three touchpoints: controlled top height, clean cheekline angles, and a crisp two-finger neckline above your Adam's apple. ${coach.actionableTips[2]?.guidance || ""}`,
+      recommendedStyleSlugs: pickedSlugs,
+      actionableSteps: coach.actionableTips.slice(0, 4).map((t) => `${t.area}: ${t.guidance}`),
+      modelUsed: "grounded-stylist-engine-v1.0",
+      source: "deterministic_fallback",
+    };
+  }
+
+  if (q.includes("mustache") || q.includes("fade") || q.includes("long")) {
+    return {
+      reply: `${turnNote}On a ${shapeLabel}, a ${q.includes("fade") ? (context.faceShape === "oblong" ? "low temple taper (#1.5→#3) avoids over-elongating your vertical proportions compared to a high skin fade" : "low-to-mid #0.5→#2 fade creates clean cheekbone lift without sacrificing top balance") : "cleanly tapered mustache trimmed flush along the upper lip line paired with angled cheek lines sharpens jaw contrast"}.`,
+      recommendedStyleSlugs: pickedSlugs,
+      actionableSteps: [
+        "Set beard cheeklines angled smoothly toward the lip corner",
+        "Trim mustache border cleanly just above the top lip line (never overhanging)",
+        primary ? `Pair cleanly with ${primary.name} (${primary.barberSpec.fadeType})` : "Keep sideburns blended mid-ear",
+      ],
+      modelUsed: "grounded-stylist-engine-v1.0",
+      source: "deterministic_fallback",
+    };
+  }
 
   if (q.includes("routine") || q.includes("morning")) {
     return {
@@ -530,7 +606,8 @@ export function buildDeterministicStylistFallback(
         backStyle: primary.barberSpec.backStyle,
         beardDetails: primary.barberSpec.beardDetails,
         stylingInstructions: primary.barberSpec.stylingInstructions,
-        barberNotes: `Tailored for ${shapeLabel} & ${textureLabel} texture`,
+        barberNotes: primaryBlueprint?.readThisToBarber || `Tailored for ${shapeLabel} & ${textureLabel} texture`,
+        barberBlueprint: primaryBlueprint,
       },
       modelUsed: "grounded-stylist-engine-v1.0",
       source: "deterministic_fallback",
@@ -539,12 +616,12 @@ export function buildDeterministicStylistFallback(
 
   if (primary) {
     return {
-      reply: `Based on your ${shapeLabel} and ${textureLabel} hair (${context.maintenanceLevel} maintenance), ask your barber or stylist for a ${primary.name}. Specify "${primary.barberSpec.topLength}" on top with "${primary.barberSpec.sideStyle}" and a "${primary.barberSpec.fadeType}" so growth patterns blend smoothly around your temples and crown.`,
+      reply: `${turnNote}Based on your ${shapeLabel} and ${textureLabel} hair (${context.maintenanceLevel} maintenance), tell your barber: ${primaryBlueprint?.readThisToBarber || `request a ${primary.name} with ${primary.barberSpec.topLength} on top and ${primary.barberSpec.fadeType}.`}`,
       recommendedStyleSlugs: pickedSlugs,
       actionableSteps: [
-        `Request top: ${primary.barberSpec.topStyle} (${primary.barberSpec.topLength})`,
-        `Request sides & taper: ${primary.barberSpec.sideStyle} · ${primary.barberSpec.fadeType}`,
-        `Request back/neck: ${primary.barberSpec.backStyle}`,
+        `Guards: ${primaryBlueprint?.clipperGuardProgression || primary.barberSpec.fadeType}`,
+        `Top scissors: ${primaryBlueprint?.topScissorTechnique || `${primary.barberSpec.topStyle} (${primary.barberSpec.topLength})`}`,
+        `Hairline & nape: ${primaryBlueprint?.hairlineAndNape || primary.barberSpec.backStyle}`,
         `Daily finish: ${primary.barberSpec.stylingInstructions}`,
       ],
       suggestedCardDraft: {
@@ -557,7 +634,8 @@ export function buildDeterministicStylistFallback(
         backStyle: primary.barberSpec.backStyle,
         beardDetails: primary.barberSpec.beardDetails,
         stylingInstructions: primary.barberSpec.stylingInstructions,
-        barberNotes: `Prepared for ${shapeLabel}; verify cowlick direction before cutting.`,
+        barberNotes: primaryBlueprint?.readThisToBarber || `Prepared for ${shapeLabel}; verify cowlick direction before cutting.`,
+        barberBlueprint: primaryBlueprint,
       },
       modelUsed: "grounded-stylist-engine-v1.0",
       source: "deterministic_fallback",
@@ -595,6 +673,8 @@ export async function generateGroundedStylistReply(input: {
 
   const compactContext = {
     faceShape: input.context.faceShape,
+    faceRatios: input.context.faceRatios ?? undefined,
+    faceEnhancementSummary: input.context.faceEnhancementSummary ?? undefined,
     hairTexture: input.context.hairTexture,
     hairLength: input.context.hairLength,
     hairDensity: input.context.hairDensity,
@@ -622,7 +702,7 @@ export async function generateGroundedStylistReply(input: {
   };
 
   const recentTurns = input.history
-    .slice(-4)
+    .slice(-6)
     .map((m) => `${m.role.toUpperCase()}: ${sanitizeUserAssistantInput(m.content).slice(0, 260)}`)
     .join("\n");
 
@@ -710,5 +790,5 @@ export async function generateGroundedStylistReply(input: {
   }
 
   // 4. Honest deterministic Grounded Stylist Engine fallback
-  return buildDeterministicStylistFallback(sanitized, input.context);
+  return buildDeterministicStylistFallback(sanitized, input.context, input.history);
 }

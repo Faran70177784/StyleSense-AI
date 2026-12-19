@@ -69,6 +69,8 @@ export interface TryOnGenerateDeps {
     hairstyleName: string;
     beardId?: string;
     beardName: string;
+    lookSlot?: "A" | "B";
+    targetColorName?: string;
     customNotes?: string;
     baseImageUrl: string;
     prompt: string;
@@ -144,6 +146,8 @@ function defaultDeps(): TryOnGenerateDeps {
         hairstyleName: data.hairstyleName,
         beardId: data.beardId,
         beardName: data.beardName,
+        lookSlot: data.lookSlot,
+        targetColorName: data.targetColorName,
         customNotes: data.customNotes,
         tryOnType: "hairstyle_beard",
         parameters: { promptHint: data.prompt.slice(0, 300) },
@@ -192,7 +196,7 @@ export async function executeTryOnGenerate(
     };
   }
 
-  const { analysisId, hairstyleId, beardId, customNotes, resizedImageBase64 } = parsed.data;
+  const { analysisId, hairstyleId, beardId, lookSlot, targetColorName, customNotes, resizedImageBase64 } = parsed.data;
   await deps.ensureDb();
 
   const sessionDoc = await deps.findOwnedSession(analysisId, authUser.id);
@@ -238,6 +242,9 @@ export async function executeTryOnGenerate(
   const prompt = buildIdentityPreservingTryOnPrompt({
     hairstyleName: hairstyleDoc.name,
     barberSpec: hairstyleDoc.barberSpec,
+    hairLengthSize: hairstyleDoc.barberSpec.topLength,
+    hairSilhouette: hairstyleDoc.barberSpec.topStyle,
+    targetColorName,
     beardName,
     beardDetails: beardDoc?.barberSpec.beardDetails || beardDoc?.barberSpec.topStyle,
     faceShape: traits.faceShape,
@@ -343,6 +350,8 @@ export async function executeTryOnGenerate(
       hairstyleName: hairstyleDoc.name,
       beardId: beardDoc?._id,
       beardName,
+      lookSlot,
+      targetColorName,
       customNotes,
       baseImageUrl,
       prompt,
@@ -366,6 +375,8 @@ export async function executeTryOnGenerate(
         hairstyleName: hairstyleDoc.name,
         beardId: beardDoc?._id ?? null,
         beardName,
+        lookSlot: lookSlot ?? null,
+        targetColorName: targetColorName ?? null,
         prompt,
         resultImageUrl: saved.privateRoute || inlineDataUrl,
         stored: allowStorage,
