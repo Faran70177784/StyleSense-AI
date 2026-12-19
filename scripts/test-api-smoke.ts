@@ -33,6 +33,7 @@ async function run() {
     "/dashboard",
     "/onboarding",
     "/analyze",
+    "/celebrities",
     "/assistant",
     "/routine",
     "/saved",
@@ -163,6 +164,16 @@ async function run() {
   assert.ok("status" in healthData && "required" in healthData && "optional" in healthData);
   assert.ok(!healthText.includes("mongodb+srv://") && !healthText.includes("mongodb://"));
   console.log(`  PASS  GET /api/health -> ${healthRes.status} (status=${healthData.status}, no secrets exposed)`);
+
+  // 7. Celebrity Lookbook API returns curated CC-licensed records
+  const celebRes = await fetch(`${BASE}/api/celebrities`);
+  assert.equal(celebRes.status, 200, `Expected 200 for GET /api/celebrities, got ${celebRes.status}`);
+  const celebData = await celebRes.json();
+  assert.ok(
+    Array.isArray(celebData.celebrities) && celebData.celebrities.length >= 18,
+    `Expected >= 18 celebrities from GET /api/celebrities, got ${celebData.celebrities?.length}`
+  );
+  console.log(`  PASS  GET /api/celebrities -> 200 (${celebData.celebrities.length} curated looks)`);
 
   console.log("\nAll HTTP integration smoke tests passed!");
 }

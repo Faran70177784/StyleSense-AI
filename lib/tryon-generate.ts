@@ -8,6 +8,9 @@ import {
 } from "@/lib/consent";
 import { connectDB } from "@/lib/db";
 import { buildIdentityPreservingTryOnPrompt, generateIdentityTryOnPreview } from "@/lib/ai";
+import { buildCelebrityTransferTryOnPrompt } from "@/lib/prompts";
+import { getSeedCelebrityBySlug, loadCelebrityReferenceBuffer } from "@/lib/celebrity-service";
+import type { SeedCelebrityItem } from "@/lib/celebrity-catalogue-data";
 import { consumeAtomicDailyQuota, DAILY_EXPERIMENTAL_TRYON_LIMIT, type AtomicQuotaResult } from "@/lib/rate-limit";
 import {
   getActiveTryOnProvider,
@@ -50,6 +53,8 @@ export interface TryOnGenerateDeps {
       beardDetails?: string;
     };
   } | null>;
+  findCelebrityBySlug?: (slug: string) => Promise<SeedCelebrityItem | null>;
+  loadCelebrityReference?: (slug: string) => Buffer | null;
   findSessionTraits: (analysisId: string, userId: string) => Promise<{
     faceShape?: string;
     hairTexture?: string;
@@ -65,12 +70,14 @@ export interface TryOnGenerateDeps {
   persistTryOnJob: (data: {
     userId: string;
     analysisId: string;
-    hairstyleId: string;
+    hairstyleId?: string;
     hairstyleName: string;
     beardId?: string;
     beardName: string;
     lookSlot?: "A" | "B";
     targetColorName?: string;
+    celebritySlug?: string;
+    celebrityName?: string;
     customNotes?: string;
     baseImageUrl: string;
     prompt: string;
@@ -136,6 +143,8 @@ function defaultDeps(): TryOnGenerateDeps {
       consumeAtomicDailyQuota(userId, "tryon", DAILY_EXPERIMENTAL_TRYON_LIMIT),
     getProvider: () => getActiveTryOnProvider(),
     storeTryOnImage: (userId, imageBuffer) => uploadUserImage(imageBuffer, userId, "tryons"),
+    findCelebrityBySlug: async (slug) => getSeedCelebrityBySlug(slug),
+    loadCelebrityReference: (slug) => loadCelebrityReferenceBuffer(slug),
     persistTryOnJob: async (data) => {
       const job = await TryOnJob.create({
         userId: data.userId,
@@ -148,6 +157,8 @@ function defaultDeps(): TryOnGenerateDeps {
         beardName: data.beardName,
         lookSlot: data.lookSlot,
         targetColorName: data.targetColorName,
+        celebritySlug: data.celebritySlug,
+        celebrityName: data.celebrityName,
         customNotes: data.customNotes,
         tryOnType: "hairstyle_beard",
         parameters: { promptHint: data.prompt.slice(0, 300) },
@@ -196,7 +207,16 @@ export async function executeTryOnGenerate(
     };
   }
 
-  const { analysisId, hairstyleId, beardId, lookSlot, targetColorName, customNotes, resizedImageBase64 } = parsed.data;
+  const {
+    analysisId,
+    hairstyleId,
+    celebritySlug,
+    beardId,
+    lookSlot,
+    targetColorName,
+    customNotes,
+    resizedImageBase64,
+  } = parsed.data;
   await deps.ensureDb();
 
   const sessionDoc = await deps.findOwnedSession(analysisId, authUser.id);
@@ -220,8 +240,18 @@ export async function executeTryOnGenerate(
     };
   }
 
-  const hairstyleDoc = await deps.findStyleByIdOrSlug(hairstyleId);
-  if (!hairstyleDoc) {
+  const celebrityDoc = celebritySlug
+    ? await (deps.findCelebrityBySlug?.(celebritySlug) ?? Promise.resolve(getSeedCelebrityBySlug(celebritySlug)))
+    : null;
+  if (celebritySlug && !celebrityDoc) {
+    return {
+      status: 404,
+      body: { error: "Celebrity reference look not found.", code: "CELEBRITY_NOT_FOUND" },
+    };
+  }
+
+  const hairstyleDoc = hairstyleId ? await deps.findStyleByIdOrSlug(hairstyleId) : null;
+  if (!celebrityDoc && !hairstyleDoc) {
     return {
       status: 404,
       body: { error: "Target hairstyle not found.", code: "STYLE_NOT_FOUND" },
@@ -238,21 +268,46 @@ export async function executeTryOnGenerate(
   }
 
   const traits = await deps.findSessionTraits(analysisId, authUser.id);
-  const beardName = beardDoc ? beardDoc.name : "Clean-Shaven";
-  const prompt = buildIdentityPreservingTryOnPrompt({
-    hairstyleName: hairstyleDoc.name,
-    barberSpec: hairstyleDoc.barberSpec,
-    hairLengthSize: hairstyleDoc.barberSpec.topLength,
-    hairSilhouette: hairstyleDoc.barberSpec.topStyle,
-    targetColorName,
-    beardName,
-    beardDetails: beardDoc?.barberSpec.beardDetails || beardDoc?.barberSpec.topStyle,
-    faceShape: traits.faceShape,
-    hairTexture: traits.hairTexture,
-    hairDensity: traits.hairDensity,
-    currentColor: traits.currentColor,
-    customNotes,
-  });
+  const resolvedHairstyleName = celebrityDoc
+    ? `${celebrityDoc.name} — ${celebrityDoc.hairStyleName}`
+    : hairstyleDoc!.name;
+  const beardName = celebrityDoc
+    ? celebrityDoc.beardStyle
+    : beardDoc
+    ? beardDoc.name
+    : "Clean-Shaven";
+
+  const prompt = celebrityDoc
+    ? buildCelebrityTransferTryOnPrompt({
+        celebrityName: celebrityDoc.name,
+        hairStyleName: celebrityDoc.hairStyleName,
+        hairLengthSize: celebrityDoc.hairLengthSize,
+        hairSilhouette: celebrityDoc.hairSilhouette,
+        beardStyle: celebrityDoc.beardStyle,
+        mustacheStyle: celebrityDoc.mustacheStyle,
+        hairColorTone: celebrityDoc.hairColorTone,
+        targetColorName,
+        faceShape: traits.faceShape,
+        customNotes,
+      })
+    : buildIdentityPreservingTryOnPrompt({
+        hairstyleName: hairstyleDoc!.name,
+        barberSpec: hairstyleDoc!.barberSpec,
+        hairLengthSize: hairstyleDoc!.barberSpec.topLength,
+        hairSilhouette: hairstyleDoc!.barberSpec.topStyle,
+        targetColorName,
+        beardName,
+        beardDetails: beardDoc?.barberSpec.beardDetails || beardDoc?.barberSpec.topStyle,
+        faceShape: traits.faceShape,
+        hairTexture: traits.hairTexture,
+        hairDensity: traits.hairDensity,
+        currentColor: traits.currentColor,
+        customNotes,
+      });
+
+  const referenceImageBuffer = celebrityDoc
+    ? (deps.loadCelebrityReference ?? loadCelebrityReferenceBuffer)(celebrityDoc.slug) ?? undefined
+    : undefined;
 
   const provider = deps.getProvider();
   if (!provider.isConfigured()) {
@@ -264,8 +319,10 @@ export async function executeTryOnGenerate(
         code: "TRYON_DISABLED",
         fallbackMode: "on_device_preview",
         prompt,
-        hairstyleName: hairstyleDoc.name,
+        hairstyleName: resolvedHairstyleName,
         beardName,
+        celebritySlug: celebrityDoc?.slug ?? null,
+        celebrityName: celebrityDoc?.name ?? null,
         capabilities: getTryOnCapabilities(),
       },
     };
@@ -314,6 +371,8 @@ export async function executeTryOnGenerate(
       {
         imageBuffer: decoded.buffer,
         mimeType,
+        referenceImageBuffer,
+        referenceMimeType: referenceImageBuffer ? "image/jpeg" : undefined,
         prompt,
         width: Math.min(512, decoded.width),
         height: Math.min(512, decoded.height),
@@ -346,12 +405,14 @@ export async function executeTryOnGenerate(
     const saved = await deps.persistTryOnJob({
       userId: authUser.id,
       analysisId: sessionDoc._id,
-      hairstyleId: hairstyleDoc._id,
-      hairstyleName: hairstyleDoc.name,
+      hairstyleId: hairstyleDoc?._id,
+      hairstyleName: resolvedHairstyleName,
       beardId: beardDoc?._id,
       beardName,
       lookSlot,
       targetColorName,
+      celebritySlug: celebrityDoc?.slug,
+      celebrityName: celebrityDoc?.name,
       customNotes,
       baseImageUrl,
       prompt,
@@ -369,12 +430,16 @@ export async function executeTryOnGenerate(
         tryOnId: saved.id,
         status: "completed",
         isLiveGenerative: true,
+        multiReference: Boolean(referenceImageBuffer),
         provider: result.providerName,
         modelUsed: result.modelUsed,
-        hairstyleId: hairstyleDoc._id,
-        hairstyleName: hairstyleDoc.name,
+        hairstyleId: hairstyleDoc?._id ?? null,
+        hairstyleName: resolvedHairstyleName,
         beardId: beardDoc?._id ?? null,
         beardName,
+        celebritySlug: celebrityDoc?.slug ?? null,
+        celebrityName: celebrityDoc?.name ?? null,
+        celebrityBlueprint: celebrityDoc?.barberBlueprint ?? null,
         lookSlot: lookSlot ?? null,
         targetColorName: targetColorName ?? null,
         prompt,

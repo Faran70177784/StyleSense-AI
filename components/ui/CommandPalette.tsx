@@ -14,6 +14,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Star,
   X,
 } from "lucide-react";
 
@@ -59,6 +60,13 @@ export function CommandPalette({
           onClose();
           onOpenStylistDrawer();
         },
+      },
+      {
+        id: "celebrities",
+        label: "Celebrity Lookbook & Face-Match Studio",
+        hint: "/celebrities",
+        href: "/celebrities",
+        icon: Star,
       },
       {
         id: "assistant",
