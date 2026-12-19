@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles, ShieldCheck } from "lucide-react";
+import { Sparkles, ShieldCheck, ExternalLink } from "lucide-react";
 
 export function PublicFooter() {
   return (
@@ -98,15 +98,26 @@ export function PublicFooter() {
           </div>
         </div>
 
-        {/* Bottom Disclaimer & Copyright */}
-        <div className="mt-10 flex flex-col justify-between gap-3 border-t border-white/10 pt-6 text-[11px] text-[#9A968D] sm:flex-row sm:items-center">
-          <p>
-            Responsible Advisory Notice: Facial measurements, style rankings, and hair-colour
-            previews are grooming guidance only—not guaranteed predictions of personal appearance.
+        {/* Bottom Disclaimer & Creator Attribution */}
+        <div className="mt-10 flex flex-col justify-between gap-4 border-t border-white/10 pt-6 text-[11px] text-[#B8B4AA] sm:flex-row sm:items-center">
+          <p className="max-w-xl">
+            Responsible Advisory Notice: Facial measurements, style rankings, and virtual previews
+            are grooming guidance only—not guaranteed predictions of personal appearance.
           </p>
-          <p className="shrink-0">
-            &copy; {new Date().getFullYear()} StyleSense AI. Academic Grooming Platform.
-          </p>
+          <div className="flex flex-col gap-1 sm:items-end">
+            <a
+              href="https://github.com/Faran70177784/StyleSense-AI"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#E5CFA9] transition hover:text-white"
+            >
+              Crafted &amp; Engineered by Syed Faran Ali
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+            <p className="text-[#9A968D]">
+              &copy; {new Date().getFullYear()} StyleSense AI · Release v4.1-final
+            </p>
+          </div>
         </div>
       </div>
     </footer>

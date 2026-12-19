@@ -2,9 +2,23 @@
 
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
-import { AlertTriangle, CheckCircle2, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+  Loader2,
+  Monitor,
+  Moon,
+  Palette,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Trash2,
+} from "lucide-react";
+import { useTheme, type ThemePreference } from "@/components/providers/ThemeProvider";
 
 export default function SettingsPage() {
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -143,9 +157,108 @@ export default function SettingsPage() {
           Profile &amp; Styling Preferences
         </h1>
         <p className="mt-1 text-sm text-[#5F5E57]">
-          Personalize your default grooming category, maintenance effort, and privacy controls.
+          Personalize your appearance theme, default grooming category, maintenance effort, and
+          privacy controls.
         </p>
       </div>
+
+      {/* Appearance (Light / Dark / System) */}
+      <section
+        aria-labelledby="appearance-heading"
+        className="rounded-3xl border border-[#E7E3DA] bg-white p-6 shadow-xs sm:p-8"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Palette className="h-5 w-5 text-[#565C4B]" aria-hidden="true" />
+            <h2 id="appearance-heading" className="font-display text-xl font-semibold text-[#20211F]">
+              Appearance
+            </h2>
+          </div>
+          <span className="rounded-full bg-[#F7F5F0] px-3 py-1 text-[11px] font-semibold text-[#5F5E57]">
+            Active: <strong className="capitalize text-[#20211F]">{resolvedTheme}</strong>
+          </span>
+        </div>
+        <p className="mt-1.5 text-xs leading-relaxed text-[#5F5E57]">
+          Choose how StyleSense AI looks on this device. Your preference persists across reloads
+          without any flash.
+        </p>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Theme preference">
+          {(
+            [
+              {
+                value: "light" as ThemePreference,
+                label: "Light",
+                hint: "Warm ivory editorial",
+                icon: Sun,
+                swatchBg: "#F7F5F0",
+                swatchCard: "#FFFFFF",
+                swatchAccent: "#242521",
+              },
+              {
+                value: "dark" as ThemePreference,
+                label: "Dark",
+                hint: "Deep obsidian studio",
+                icon: Moon,
+                swatchBg: "#121311",
+                swatchCard: "#1B1C19",
+                swatchAccent: "#D7BE96",
+              },
+              {
+                value: "system" as ThemePreference,
+                label: "System",
+                hint: "Match OS setting",
+                icon: Monitor,
+                swatchBg: "linear-gradient(135deg, #F7F5F0 50%, #121311 50%)",
+                swatchCard: "#2A2C27",
+                swatchAccent: "#B69A70",
+              },
+            ] as const
+          ).map((opt) => {
+            const Icon = opt.icon;
+            const active = theme === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                data-theme-option={opt.value}
+                onClick={() => setTheme(opt.value)}
+                className={`flex flex-col rounded-2xl border p-3.5 text-left transition ${
+                  active
+                    ? "border-[#B69A70] bg-[#FCFBF8] ring-2 ring-[#B69A70]/45"
+                    : "border-[#E7E3DA] bg-[#FCFBF8] hover:border-[#B69A70]/70"
+                }`}
+              >
+                <div
+                  className="mb-3 flex h-12 w-full items-end justify-between rounded-xl border border-[#32342E]/20 p-2"
+                  style={{ background: opt.swatchBg }}
+                >
+                  <span
+                    className="h-2.5 w-12 rounded-full"
+                    style={{ backgroundColor: opt.swatchCard }}
+                  />
+                  <span
+                    className="h-3 w-5 rounded-full"
+                    style={{ backgroundColor: opt.swatchAccent }}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#20211F]">
+                    <Icon className="h-3.5 w-3.5 text-[#565C4B]" aria-hidden="true" />
+                    {opt.label}
+                  </span>
+                  {active && (
+                    <CheckCircle2 className="h-4 w-4 text-[#565C4B]" aria-hidden="true" />
+                  )}
+                </div>
+                <span className="mt-0.5 text-[11px] text-[#5F5E57]">{opt.hint}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <form
         onSubmit={handleSave}
@@ -330,6 +443,66 @@ export default function SettingsPage() {
           {withdrawing ? "Updating Consent..." : "Withdraw Processing Consent"}
         </button>
       </div>
+
+      {/* About StyleSense AI — Creator Attribution */}
+      <section
+        aria-labelledby="about-stylesense-heading"
+        className="rounded-3xl border border-[#E7E3DA] bg-white p-6 shadow-xs sm:p-8"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#B69A70]/40 bg-[#242521] text-[#B69A70]">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h2
+                id="about-stylesense-heading"
+                className="font-display text-xl font-semibold text-[#20211F]"
+              >
+                About StyleSense AI
+              </h2>
+              <p className="text-[11px] font-medium text-[#5F5E57]">
+                Your Face. Your Style. Your Confidence.
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full border border-[#B69A70]/40 bg-[#FCFBF8] px-3 py-1 font-mono text-[11px] font-semibold text-[#6C5839]">
+            Release v4.1-final
+          </span>
+        </div>
+
+        <dl className="mt-4 grid gap-3 rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-4 text-xs sm:grid-cols-2">
+          <div>
+            <dt className="font-semibold uppercase tracking-wider text-[10px] text-[#5F5E57]">
+              Creator &amp; Lead Engineer
+            </dt>
+            <dd className="mt-0.5 font-semibold text-[#20211F]">Syed Faran Ali</dd>
+          </div>
+          <div>
+            <dt className="font-semibold uppercase tracking-wider text-[10px] text-[#5F5E57]">
+              Institution
+            </dt>
+            <dd className="mt-0.5 font-medium text-[#20211F]">
+              Department of Intelligent Systems, The University of Lahore
+            </dd>
+          </div>
+        </dl>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-[#5F5E57]">
+            Built with Next.js 15, MongoDB Atlas, MediaPipe Vision, and Cloudflare Workers AI.
+          </p>
+          <a
+            href="https://github.com/Faran70177784/StyleSense-AI"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E3DA] bg-[#FCFBF8] px-4 py-2 text-xs font-semibold text-[#20211F] transition hover:border-[#B69A70]"
+          >
+            GitHub Repository
+            <ExternalLink className="h-3.5 w-3.5 text-[#565C4B]" aria-hidden="true" />
+          </a>
+        </div>
+      </section>
 
       {/* Danger Zone: Account Deletion */}
       <div className="rounded-3xl border border-red-200 bg-white p-6 shadow-xs sm:p-8">

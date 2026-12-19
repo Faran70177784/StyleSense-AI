@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { StylistDrawer } from "@/components/assistant/StylistDrawer";
 import { CommandPalette } from "@/components/ui/CommandPalette";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -127,11 +128,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Ask AI Stylist Drawer
           </button>
 
-          <div className="truncate px-1">
-            <p className="truncate text-sm font-semibold text-[#20211F]">
-              {session?.user?.name || "Signed In"}
-            </p>
-            <p className="truncate text-xs text-[#5F5E57]">{session?.user?.email}</p>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-[#20211F]">
+                {session?.user?.name || "Signed In"}
+              </p>
+              <p className="truncate text-xs text-[#5F5E57]">{session?.user?.email}</p>
+            </div>
+            <ThemeToggle className="h-9 w-9 shrink-0 px-0" />
           </div>
           <button
             type="button"
@@ -153,6 +157,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="font-display text-lg font-semibold text-[#20211F]">StyleSense AI</span>
         </Link>
         <div className="flex items-center gap-1">
+          <ThemeToggle className="h-8 w-8 border-transparent bg-transparent px-0" />
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}

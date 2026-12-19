@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --bg-ivory: #f7f5f0;
   --surface: #ffffff;
@@ -7,12 +9,27 @@
   --ink: #20211f;
   --muted: #5f5e57;
   --champagne: #b69a70;
-  --olive: #737a66;
+  --olive: #565c4b;
   --dark-surface: #242521;
   --border-warm: #e7e3da;
   --success: #3e6b52;
   --warning: #9a6b25;
   --error: #9e3f3b;
+}
+
+html.dark {
+  --bg-ivory: #121311;
+  --surface: #1b1c19;
+  --surface-subtle: #232520;
+  --ink: #f4f1ea;
+  --muted: #c2beb4;
+  --champagne: #d7be96;
+  --olive: #b4bfa0;
+  --dark-surface: #1e1f1c;
+  --border-warm: #32342e;
+  --success: #6db38b;
+  --warning: #e0b467;
+  --error: #f08a85;
 }
 
 @theme inline {
@@ -33,6 +50,103 @@ body {
 
 .font-display {
   font-family: var(--font-display);
+}
+
+/* ============================================================================
+   Editorial Dark Mode Surface & Contrast Harmonization (WCAG AA >= 4.5:1)
+   Maps our existing luxury ivory/white palette tokens smoothly to deep obsidian
+   surfaces when html.dark is active, while keeping dark editorial hero cards
+   crisp and avoiding any FOUC or unstyled sub-routes.
+   ============================================================================ */
+html.dark body {
+  background-color: #121311 !important;
+  color: #f4f1ea !important;
+}
+
+html.dark .bg-\[\#F7F5F0\],
+html.dark .bg-\[\#F7F5F0\]\/95,
+html.dark .bg-\[\#F7F5F0\]\/90,
+html.dark .bg-\[\#F7F5F0\]\/80,
+html.dark .bg-\[\#F7F5F0\]\/70 {
+  background-color: #121311 !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/80,
+html.dark .bg-\[\#FFFFFF\] {
+  background-color: #1b1c19 !important;
+}
+
+html.dark .bg-\[\#FCFBF8\],
+html.dark .bg-\[\#F1EEE7\],
+html.dark .bg-\[\#F7F3EA\],
+html.dark .bg-\[\#F2ECE0\] {
+  background-color: #232520 !important;
+}
+
+html.dark .border-\[\#E7E3DA\],
+html.dark .border-\[\#F0ECE4\],
+html.dark .border-\[\#D8D3C8\] {
+  border-color: #32342e !important;
+}
+
+html.dark .text-\[\#20211F\],
+html.dark .text-\[\#242521\] {
+  color: #f4f1ea !important;
+}
+
+html.dark .text-\[\#5F5E57\],
+html.dark .text-\[\#4E4E48\],
+html.dark .text-\[\#3C3D38\],
+html.dark .text-\[\#7A7870\] {
+  color: #c2beb4 !important;
+}
+
+html.dark .text-\[\#565C4B\],
+html.dark .text-\[\#737A66\] {
+  color: #b8c4a4 !important;
+}
+
+html.dark .text-\[\#6C5839\],
+html.dark .text-\[\#7A6136\],
+html.dark .text-\[\#8C6A2E\] {
+  color: #e5cfa9 !important;
+}
+
+/* Primary charcoal buttons become champagne-gold in dark mode for crisp contrast */
+html.dark a.bg-\[\#242521\],
+html.dark button.bg-\[\#242521\],
+html.dark label.bg-\[\#242521\] {
+  background-color: #d7be96 !important;
+  color: #181917 !important;
+}
+
+html.dark a.bg-\[\#242521\]:hover,
+html.dark button.bg-\[\#242521\]:hover,
+html.dark label.bg-\[\#242521\]:hover {
+  background-color: #e5cfa9 !important;
+}
+
+html.dark a.bg-\[\#242521\] svg,
+html.dark button.bg-\[\#242521\] svg,
+html.dark label.bg-\[\#242521\] svg {
+  color: #181917 !important;
+}
+
+/* Form inputs, textareas, selects in dark mode */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.dark select,
+html.dark textarea {
+  background-color: #232520 !important;
+  border-color: #3a3d36 !important;
+  color: #f4f1ea !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #9e9a90 !important;
 }
 
 /* Accessible focus outlines across all interactive controls */
@@ -58,6 +172,7 @@ body {
   @page {
     margin: 12mm;
   }
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
