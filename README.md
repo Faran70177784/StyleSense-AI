@@ -44,7 +44,7 @@
 | Authentication | Auth.js v5 (`next-auth`) + `bcryptjs` | JWT sessions (`trustHost: true`), IP + email credential throttling |
 | Computer Vision | `@mediapipe/tasks-vision` (Apache 2.0, browser WASM) | Face Detector, 478 Landmarker, cached Hair Segmenter (`hair_segmenter.tflite`) |
 | LLM & Prompts | `lib/ai.ts` + versioned `lib/prompts.ts` (`rec-explain-v1.1`, `tryon-identity-v2.0`, `stylist-chat-v2.0`) | Cloudflare Workers AI `@cf/meta/llama-3.1-8b-instruct-fast` (multi-turn text) & `@cf/black-forest-labs/flux-2-klein-4b` (explicitly consented try-on), optional Gemini/OpenAI text-only, Zod verification + deterministic fallback |
-| Hosting | Vercel (`stylesense-ai`, Production `main` at `v3.0-final`) | Automated CI builds, live Cloudflare Workers AI env active, cron cleanup route (`/api/internal/process-deletions`) |
+| Hosting | Vercel (`stylesense-ai`, Production `main` at `v3.1-final`) | Automated CI builds, live Cloudflare Workers AI env active, cron cleanup route (`/api/internal/process-deletions`) |
 
 ```mermaid
 flowchart LR
@@ -63,8 +63,8 @@ flowchart LR
 ## 3. AI Pipeline & Evaluation Summary
 
 1. **7-Step Pipeline:** Input (`processForAnalysis` consent) -> Validate (MIME, magic bytes, dimensions, pose/blur/brightness, Auth & quota) -> Prepare (`<= 1280px` EXIF strip + user preferences + prior session `historySummary`) -> AI Model (MediaPipe + 5-factor ranker + `lib/ai.ts`) -> Verify (`GroundedExplanationsSchema` + `allowedSlugs` + 1 strict retry + deterministic fallback; `< 60%` retake CTA) -> Store (`FaceAnalysis`, `HairAnalysis`, `Recommendation` with `modelVersion`) -> Present (styled UI + Barber Card + persisted `"Was this accurate?"` feedback).
-2. **Evaluation Results (`npm run test:qa`):**
-   - 30-case synthetic geometric benchmark: **73.3% Top-1 (22/30)**, **90.0% Top-2 (27/30)**, **78.5% Macro F1**.
+2. **Evaluation Results (`npm run test:qa`, `v3.1-final`):**
+   - 30-case synthetic geometric benchmark (standardized 5-feature Gaussian probability classifier): **90.0% Top-1 (27/30)**, **100.0% Top-2 (30/30)**, **90.0% Macro F1** (up from 73.3% / 90.0% / 78.5% baseline), paired with pre-scan `±12°` pose/distance/lighting warnings, 6-frame live camera landmark averaging, borderline primary/secondary shape blending (`< 72%`), and bounded `±3 pt` anonymized feedback calibration.
    - Single exploratory real-portrait validation improved Hair Segmenter mask caching, smoothstep skin-edge anti-bleed, and dark-hair luminance lifting.
 
 Full engineering documentation lives in:
