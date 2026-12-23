@@ -80,6 +80,8 @@ export async function GET() {
         celebrityName: job.celebrityName ?? null,
         beardId: job.beardId?.toString() ?? null,
         beardName: job.beardName || beardStyle?.name || "Clean-Shaven",
+        mustacheStyle: job.mustacheStyle ?? null,
+        selectionMode: job.selectionMode ?? null,
         customNotes: job.customNotes || "",
         provider: job.provider,
         modelUsed: job.modelUsed || job.provider,
@@ -148,8 +150,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const { analysisId, hairstyleId, beardId, tryOnJobId, provider, modelUsed, customNotes } =
-      parsed.data;
+    const {
+      analysisId,
+      hairstyleId,
+      beardId,
+      mustacheStyle,
+      selectionMode,
+      tryOnJobId,
+      provider,
+      modelUsed,
+      customNotes,
+    } = parsed.data;
 
     if (!mongoose.Types.ObjectId.isValid(analysisId)) {
       return NextResponse.json({ error: "Analysis session not found.", code: "NOT_FOUND" }, { status: 404 });
@@ -192,6 +203,8 @@ export async function POST(req: Request) {
       }
       existing.savedToLookbook = true;
       existing.isFavourite = true;
+      if (mustacheStyle) existing.mustacheStyle = mustacheStyle;
+      if (selectionMode) existing.selectionMode = selectionMode;
       if (
         validatedPreview &&
         (!existing.resultImagePublicId || existing.resultImagePublicId === "ephemeral")

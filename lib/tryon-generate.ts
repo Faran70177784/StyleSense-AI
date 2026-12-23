@@ -11,6 +11,7 @@ import { buildIdentityPreservingTryOnPrompt, generateIdentityTryOnPreview } from
 import { buildCelebrityTransferTryOnPrompt } from "@/lib/prompts";
 import { getSeedCelebrityBySlug, loadCelebrityReferenceBuffer } from "@/lib/celebrity-service";
 import type { SeedCelebrityItem } from "@/lib/celebrity-catalogue-data";
+import { getMustachePromptDetail } from "@/lib/mustache-options";
 import { consumeAtomicDailyQuota, type AtomicQuotaResult } from "@/lib/rate-limit";
 import { getSystemConfig } from "@/lib/system-config";
 import {
@@ -75,6 +76,8 @@ export interface TryOnGenerateDeps {
     hairstyleName: string;
     beardId?: string;
     beardName: string;
+    mustacheStyle?: string;
+    selectionMode?: "auto" | "manual";
     lookSlot?: "A" | "B";
     targetColorName?: string;
     celebritySlug?: string;
@@ -158,6 +161,8 @@ function defaultDeps(): TryOnGenerateDeps {
         hairstyleName: data.hairstyleName,
         beardId: data.beardId,
         beardName: data.beardName,
+        mustacheStyle: data.mustacheStyle,
+        selectionMode: data.selectionMode,
         lookSlot: data.lookSlot,
         targetColorName: data.targetColorName,
         celebritySlug: data.celebritySlug,
@@ -215,6 +220,8 @@ export async function executeTryOnGenerate(
     hairstyleId,
     celebritySlug,
     beardId,
+    mustacheStyle,
+    selectionMode,
     lookSlot,
     targetColorName,
     customNotes,
@@ -280,6 +287,11 @@ export async function executeTryOnGenerate(
     ? beardDoc.name
     : "Clean-Shaven";
 
+  const resolvedMustacheStyle = celebrityDoc
+    ? celebrityDoc.mustacheStyle
+    : mustacheStyle?.trim() ||
+      (beardDoc ? "Natural Chevron" : "Clean-Shaven");
+
   const prompt = celebrityDoc
     ? buildCelebrityTransferTryOnPrompt({
         celebrityName: celebrityDoc.name,
@@ -301,6 +313,9 @@ export async function executeTryOnGenerate(
         targetColorName,
         beardName,
         beardDetails: beardDoc?.barberSpec.beardDetails || beardDoc?.barberSpec.topStyle,
+        mustacheStyle: resolvedMustacheStyle,
+        mustacheDetails: getMustachePromptDetail(resolvedMustacheStyle),
+        selectionMode: selectionMode ?? "manual",
         faceShape: traits.faceShape,
         hairTexture: traits.hairTexture,
         hairDensity: traits.hairDensity,
@@ -412,6 +427,8 @@ export async function executeTryOnGenerate(
       hairstyleName: resolvedHairstyleName,
       beardId: beardDoc?._id,
       beardName,
+      mustacheStyle: resolvedMustacheStyle,
+      selectionMode: selectionMode ?? (lookSlot === "A" ? "auto" : "manual"),
       lookSlot,
       targetColorName,
       celebritySlug: celebrityDoc?.slug,
@@ -440,6 +457,8 @@ export async function executeTryOnGenerate(
         hairstyleName: resolvedHairstyleName,
         beardId: beardDoc?._id ?? null,
         beardName,
+        mustacheStyle: resolvedMustacheStyle,
+        selectionMode: selectionMode ?? (lookSlot === "A" ? "auto" : "manual"),
         celebritySlug: celebrityDoc?.slug ?? null,
         celebrityName: celebrityDoc?.name ?? null,
         celebrityBlueprint: celebrityDoc?.barberBlueprint ?? null,

@@ -77,6 +77,7 @@ export const BarberCardSchema = z.object({
   title: z.string().trim().min(2).max(120).optional(),
   hairstyleName: z.string().trim().min(2).max(100),
   beardStyleName: z.string().trim().max(100).optional(),
+  mustacheStyleName: z.string().trim().max(80).optional(),
   faceShapeEstimate: z.string().trim().max(40).optional(),
   hairCharacteristics: z.string().trim().max(240).optional(),
   preferredLength: z.string().trim().max(40).optional(),
@@ -366,6 +367,8 @@ export const TryOnGenerateSchema = z
       .max(80)
       .optional(),
     beardId: z.string().trim().max(80).optional(),
+    mustacheStyle: z.string().trim().max(80).optional(),
+    selectionMode: z.enum(["auto", "manual"]).optional(),
     lookSlot: z.enum(["A", "B"]).optional(),
     targetColorName: z.string().trim().max(80).optional(),
     customNotes: z.string().trim().max(240).optional(),
@@ -383,6 +386,8 @@ export const SaveLookbookSchema = z
     analysisId: z.string().min(1, "analysisId is required"),
     hairstyleId: z.string().trim().min(1).optional(),
     beardId: z.string().trim().max(80).optional(),
+    mustacheStyle: z.string().trim().max(80).optional(),
+    selectionMode: z.enum(["auto", "manual"]).optional(),
     tryOnJobId: z.string().trim().optional(),
     provider: z
       .enum([

@@ -416,6 +416,21 @@ async function run() {
   assert.equal(beardFallbackCheck.reply.toLowerCase().includes("n/a (beard style)"), false);
   assert.equal(beardFallbackCheck.recommendedStyleSlugs[0], "textured-crop-mid-fade");
 
+  const bpWithMustache = buildBarberExecutionBlueprint(
+    {
+      name: "Textured Crop with Mid Fade",
+      category: "men_hair",
+      barberSpec: richCtx.catalogueStyles[0].barberSpec,
+    },
+    {
+      beardName: "Short Boxed Beard",
+      mustacheStyle: "Natural Chevron",
+      faceShape: "oval",
+    }
+  );
+  assert.ok(bpWithMustache.beardAndMustacheTrim.includes("Natural Chevron"));
+  assert.ok(bpWithMustache.readThisToBarber.includes("Natural Chevron"));
+
   const getAuthedWithRefs = await executeAssistantGet(null, makeAssistantDeps());
   assert.equal(getAuthedWithRefs.status, 200);
   assert.ok(Array.isArray(getAuthedWithRefs.body.referencedStyles));

@@ -10,6 +10,7 @@ import {
   BookmarkCheck,
   ClipboardList,
   Scale,
+  Sliders,
   Sparkles,
   Star,
   Wand2,
@@ -230,6 +231,71 @@ export default function RecommendationsPage() {
           </button>
         </div>
       </div>
+
+      {/* Post-Analysis Dual-Mode Try-On Entry (Automatic AI vs. Manual Custom Studio) */}
+      {!loading && hairRecs.length > 0 && (
+        <section
+          aria-label="Choose Try-On Mode"
+          className="grid gap-4 rounded-3xl border border-[#32342E] bg-[#1E1F1C] p-5 text-[#F7F5F0] shadow-xs md:grid-cols-2 sm:p-6"
+        >
+          <div className="flex flex-col justify-between rounded-2xl border border-[#B69A70]/50 bg-[#262823] p-5">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B69A70]/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E5CFA9]">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Automatic AI Mode · #1 Predicted
+              </span>
+              <h2 className="font-display mt-2 text-2xl font-semibold text-white">
+                Auto-Predict &amp; Apply Best Look
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#C9C5BC]">
+                Locks in your #1 AI match:{" "}
+                <strong className="text-white">{hairRecs[0].name}</strong>
+                {beardRecs[0] ? (
+                  <>
+                    {" "}
+                    + <strong className="text-white">{beardRecs[0].name}</strong>
+                  </>
+                ) : null}
+                {" "}with coordinated mustache &amp; natural tone, ready to apply onto your face.
+              </p>
+            </div>
+            <Link
+              href={`/tryon/${sessionId}?mode=auto&styleId=${encodeURIComponent(hairRecs[0].styleId)}${
+                beardRecs[0] ? `&beardId=${encodeURIComponent(beardRecs[0].styleId)}` : ""
+              }`}
+              data-testid="auto-apply-best-look"
+              className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-[#D7BE96] px-4 py-2.5 text-xs font-semibold text-[#181917] transition hover:bg-[#E5CFA9]"
+            >
+              <Wand2 className="h-4 w-4" aria-hidden="true" />
+              Auto-Apply Best Look on My Face
+            </Link>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#262823] p-5">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#D7D2C7]">
+                <Sliders className="h-3 w-3" aria-hidden="true" />
+                Manual Custom Studio · Mix &amp; Test
+              </span>
+              <h2 className="font-display mt-2 text-2xl font-semibold text-white">
+                Mix Haircut, Beard, Mustache &amp; Tone
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#C9C5BC]">
+                Combine ANY hairstyle, beard style, dedicated mustache cut, and hair tone with a
+                real-time Fit Score, live on-face preview, and Auto vs. Manual comparison.
+              </p>
+            </div>
+            <Link
+              href={`/tryon/${sessionId}?mode=manual&compare=1`}
+              data-testid="open-manual-custom-studio"
+              className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl border border-[#B69A70]/60 bg-[#1E1F1C] px-4 py-2.5 text-xs font-semibold text-[#F7F5F0] transition hover:bg-[#2F312B]"
+            >
+              <Sliders className="h-4 w-4 text-[#D7BE96]" aria-hidden="true" />
+              Open Manual Custom Studio
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* Confirmed Profile Summary Banner */}
       {profileSummary && !loading && (

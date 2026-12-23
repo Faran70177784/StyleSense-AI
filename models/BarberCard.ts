@@ -21,6 +21,7 @@ export interface IBarberCard extends Document {
   title: string;
   hairstyleName: string;
   beardStyleName?: string;
+  mustacheStyleName?: string;
   faceShapeEstimate?: string;
   hairCharacteristics?: string;
   preferredLength?: string;
@@ -53,6 +54,7 @@ const BarberCardSchema = new Schema<IBarberCard>(
     title: { type: String, required: true, trim: true, maxlength: 120 },
     hairstyleName: { type: String, required: true, trim: true },
     beardStyleName: { type: String, trim: true },
+    mustacheStyleName: { type: String, trim: true, maxlength: 80 },
     faceShapeEstimate: { type: String, trim: true },
     hairCharacteristics: { type: String, trim: true },
     preferredLength: { type: String, trim: true },

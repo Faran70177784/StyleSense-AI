@@ -16,6 +16,8 @@ export interface ITryOnJob extends Document {
   hairstyleName?: string;
   beardId?: Types.ObjectId;
   beardName?: string;
+  mustacheStyle?: string;
+  selectionMode?: "auto" | "manual";
   customNotes?: string;
   lookSlot?: "A" | "B";
   targetColorName?: string;
@@ -54,6 +56,8 @@ const TryOnJobSchema = new Schema<ITryOnJob>(
     hairstyleName: { type: String, trim: true, maxlength: 120 },
     beardId: { type: Schema.Types.ObjectId, ref: "Style" },
     beardName: { type: String, trim: true, maxlength: 120 },
+    mustacheStyle: { type: String, trim: true, maxlength: 80 },
+    selectionMode: { type: String, enum: ["auto", "manual"] },
     customNotes: { type: String, trim: true, maxlength: 240 },
     lookSlot: { type: String, enum: ["A", "B"] },
     targetColorName: { type: String, trim: true, maxlength: 80 },
