@@ -39,6 +39,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const user = await User.findOne({ email: parsed.data.email }).select("+passwordHash");
         if (!user) return null;
 
+        // Block suspended users cleanly at sign-in
+        if (user.status === "suspended") return null;
+
         const isValid = await bcrypt.compare(parsed.data.password, user.passwordHash);
         if (!isValid) return null;
 
@@ -47,6 +50,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           email: user.email,
           role: user.role,
+          status: user.status ?? "active",
         };
       },
     }),
@@ -56,6 +60,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = (user as { role?: string }).role ?? "user";
+        token.status = (user as { status?: string }).status ?? "active";
       }
       return token;
     },
@@ -63,6 +68,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         session.user.id = String(token.id ?? "");
         (session.user as { role?: string }).role = String(token.role ?? "user");
+        (session.user as { status?: string }).status = String(token.status ?? "active");
       }
       return session;
     },
@@ -72,10 +78,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 export async function getCurrentUser() {
   const session = await auth();
   if (!session?.user?.id) return null;
+  const status = (session.user as { status?: string }).status ?? "active";
+  if (status === "suspended") return null;
+
   return {
     id: session.user.id,
     name: session.user.name ?? "",
     email: session.user.email ?? "",
-    role: (session.user as { role?: string }).role ?? "user",
+    role: ((session.user as { role?: string }).role ?? "user") as "user" | "admin",
+    status: status as "active" | "suspended",
   };
 }

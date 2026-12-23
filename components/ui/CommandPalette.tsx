@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
+import { useSession } from "next-auth/react";
 import {
   Bookmark,
   CalendarCheck2,
@@ -13,6 +14,7 @@ import {
   Scissors,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   Star,
   X,
@@ -37,6 +39,8 @@ export function CommandPalette({
   onOpenStylistDrawer: () => void;
 }) {
   const router = useRouter();
+  const { data: session } = useSession();
+  const isAdmin = (session?.user as { role?: string } | undefined)?.role === "admin";
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -61,6 +65,17 @@ export function CommandPalette({
           onOpenStylistDrawer();
         },
       },
+      ...(isAdmin
+        ? [
+            {
+              id: "admin",
+              label: "Admin Console (RBAC)",
+              hint: "/admin",
+              href: "/admin",
+              icon: ShieldCheck,
+            },
+          ]
+        : []),
       {
         id: "celebrities",
         label: "Celebrity Lookbook & Face-Match Studio",
@@ -132,7 +147,7 @@ export function CommandPalette({
         icon: Settings,
       },
     ],
-    [onClose, onOpenStylistDrawer]
+    [isAdmin, onClose, onOpenStylistDrawer]
   );
 
   const filtered = useMemo(() => {

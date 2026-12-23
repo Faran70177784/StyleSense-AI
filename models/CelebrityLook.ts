@@ -30,6 +30,7 @@ export interface ICelebrityLook extends Document {
   mustacheStyle: string;
   hairColorTone: string;
   bestForTextures: string[];
+  isActive?: boolean;
   barberBlueprint: ICelebrityBarberBlueprint;
   createdAt: Date;
   updatedAt: Date;
@@ -63,6 +64,7 @@ const CelebrityLookSchema = new Schema<ICelebrityLook>(
     mustacheStyle: { type: String, required: true },
     hairColorTone: { type: String, required: true },
     bestForTextures: [{ type: String, required: true }],
+    isActive: { type: Boolean, default: true },
     barberBlueprint: {
       clipperGuards: { type: String, required: true },
       topScissorTechnique: { type: String, required: true },

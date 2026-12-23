@@ -26,3 +26,9 @@ export {
   type ICelebrityAttribution,
   type ICelebrityBarberBlueprint,
 } from "./CelebrityLook";
+export { SystemConfig, type ISystemConfig } from "./SystemConfig";
+export {
+  AdminAuditLog,
+  type IAdminAuditLog,
+  type AdminAuditTargetType,
+} from "./AdminAuditLog";

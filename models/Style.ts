@@ -27,6 +27,7 @@ export interface IStyle extends Document {
   styleVibes: string[];
   pairedBeardSlugs: string[];
   inpaintingPromptHint: string;
+  isActive?: boolean;
   barberSpec: IBarberSpec;
 }
 
@@ -52,6 +53,7 @@ const StyleSchema = new Schema<IStyle>(
     styleVibes: [{ type: String }],
     pairedBeardSlugs: [{ type: String }],
     inpaintingPromptHint: { type: String, required: true },
+    isActive: { type: Boolean, default: true },
     barberSpec: {
       topStyle: { type: String, required: true },
       topLength: { type: String, required: true },

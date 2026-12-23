@@ -34,7 +34,7 @@ export async function GET(req: Request) {
     try {
       await connectDB();
       await ensureCelebritiesSeeded();
-      const dbDocs = await CelebrityLook.find({}).sort({ name: 1 }).lean();
+      const dbDocs = await CelebrityLook.find({ isActive: { $ne: false } }).sort({ name: 1 }).lean();
       if (dbDocs.length > 0) {
         items = dbDocs.map((d) => ({
           slug: d.slug,

@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthSessionProvider } from "@/components/providers/SessionProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { MaintenanceBanner } from "@/components/ui/MaintenanceBanner";
 import { NetworkStatusBanner } from "@/components/ui/NetworkStatusBanner";
 import "./globals.css";
 
@@ -78,6 +79,7 @@ export default function RootLayout({
         <Script src="/theme-init.js" strategy="beforeInteractive" />
         <ThemeProvider>
           <AuthSessionProvider>
+            <MaintenanceBanner />
             <NetworkStatusBanner />
             {children}
           </AuthSessionProvider>

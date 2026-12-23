@@ -11,7 +11,8 @@ import { buildIdentityPreservingTryOnPrompt, generateIdentityTryOnPreview } from
 import { buildCelebrityTransferTryOnPrompt } from "@/lib/prompts";
 import { getSeedCelebrityBySlug, loadCelebrityReferenceBuffer } from "@/lib/celebrity-service";
 import type { SeedCelebrityItem } from "@/lib/celebrity-catalogue-data";
-import { consumeAtomicDailyQuota, DAILY_EXPERIMENTAL_TRYON_LIMIT, type AtomicQuotaResult } from "@/lib/rate-limit";
+import { consumeAtomicDailyQuota, type AtomicQuotaResult } from "@/lib/rate-limit";
+import { getSystemConfig } from "@/lib/system-config";
 import {
   getActiveTryOnProvider,
   getTryOnCapabilities,
@@ -139,8 +140,10 @@ function defaultDeps(): TryOnGenerateDeps {
         currentColor: hair?.aiEstimates?.currentColor,
       };
     },
-    consumeQuota: (userId) =>
-      consumeAtomicDailyQuota(userId, "tryon", DAILY_EXPERIMENTAL_TRYON_LIMIT),
+    consumeQuota: async (userId) => {
+      const cfg = await getSystemConfig();
+      return consumeAtomicDailyQuota(userId, "tryon", cfg.tryOnDailyQuota);
+    },
     getProvider: () => getActiveTryOnProvider(),
     storeTryOnImage: (userId, imageBuffer) => uploadUserImage(imageBuffer, userId, "tryons"),
     findCelebrityBySlug: async (slug) => getSeedCelebrityBySlug(slug),

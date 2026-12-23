@@ -5,6 +5,7 @@ export interface IUser extends Document {
   email: string;
   passwordHash: string;
   role: "user" | "admin";
+  status: "active" | "suspended";
   photoConsentAccepted: boolean;
   photoConsentAt?: Date;
   dailyQuota: {
@@ -22,7 +23,8 @@ const UserSchema = new Schema<IUser>(
     name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
-    role: { type: String, enum: ["user", "admin"], default: "user" },
+    role: { type: String, enum: ["user", "admin"], default: "user", index: true },
+    status: { type: String, enum: ["active", "suspended"], default: "active", index: true },
     photoConsentAccepted: { type: Boolean, default: false },
     photoConsentAt: { type: Date },
     dailyQuota: {
