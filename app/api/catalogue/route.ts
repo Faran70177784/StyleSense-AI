@@ -48,7 +48,7 @@ export async function GET(req: Request) {
     // Additively insert any new curated styles missing from MongoDB without wiping existing records
     await ensureCatalogueSeeded();
 
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { isActive: { $ne: false } };
     if (category && category !== "all") filter.category = category;
     if (faceShape && faceShape !== "all") filter.suitableFaceShapes = faceShape;
     if (texture && texture !== "all") filter.suitableTextures = texture;

@@ -3,7 +3,8 @@ import mongoose from "mongoose";
 import { getCurrentUser } from "@/lib/auth";
 import { getActiveSessionConsent, hasActiveExternalTryOnConsent, hasActiveStorageConsent } from "@/lib/consent";
 import { connectDB } from "@/lib/db";
-import { DAILY_EXPERIMENTAL_TRYON_LIMIT, getDailyQuotaUsage } from "@/lib/rate-limit";
+import { getDailyQuotaUsage } from "@/lib/rate-limit";
+import { getSystemConfig } from "@/lib/system-config";
 import { getTryOnCapabilities } from "@/lib/tryon-provider";
 
 export async function GET(req: Request) {
@@ -18,9 +19,11 @@ export async function GET(req: Request) {
 
     await connectDB();
 
+    const sysConfig = await getSystemConfig();
+
     const [capabilities, quota, consentDoc] = await Promise.all([
       Promise.resolve(getTryOnCapabilities()),
-      getDailyQuotaUsage(authUser.id, "tryon", DAILY_EXPERIMENTAL_TRYON_LIMIT),
+      getDailyQuotaUsage(authUser.id, "tryon", sysConfig.tryOnDailyQuota),
       sessionId && mongoose.Types.ObjectId.isValid(sessionId)
         ? getActiveSessionConsent(authUser.id, sessionId)
         : Promise.resolve(null),
@@ -28,6 +31,8 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       ...capabilities,
+      externalEnabled: capabilities.externalEnabled && sysConfig.enableFluxTryOn,
+      providerConfigured: capabilities.providerConfigured && sysConfig.enableFluxTryOn,
       dailyLimit: quota.limit,
       dailyUsed: quota.used,
       remainingToday: quota.remaining,

@@ -16,6 +16,7 @@ import {
   MessageSquareText,
   CalendarCheck2,
   Search,
+  ShieldCheck,
   Star,
 } from "lucide-react";
 import { StylistDrawer } from "@/components/assistant/StylistDrawer";
@@ -38,6 +39,7 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const isAdmin = (session?.user as { role?: string } | undefined)?.role === "admin";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -121,6 +123,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {label}
             </Link>
           ))}
+          {isAdmin && (
+            <Link
+              href="/admin"
+              aria-current={isActive("/admin") ? "page" : undefined}
+              className={cn(
+                "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                isActive("/admin")
+                  ? "bg-[#F7F5F0] font-semibold text-[#20211F] ring-1 ring-[#B69A70]/45 dark:bg-[#242621] dark:text-[#F4F1EA] dark:ring-[#D7BE96]/55"
+                  : "text-[#5F5E57] hover:bg-[#F7F5F0]/70 hover:text-[#20211F] dark:text-[#C2BEB4] dark:hover:bg-[#232520] dark:hover:text-[#F4F1EA]"
+              )}
+            >
+              <ShieldCheck
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  isActive("/admin")
+                    ? "text-[#565C4B] dark:text-[#D7BE96]"
+                    : "text-[#5F5E57] dark:text-[#C2BEB4]"
+                )}
+                aria-hidden="true"
+              />
+              Admin Console
+            </Link>
+          )}
         </nav>
 
         <div className="space-y-2.5 border-t border-[#E7E3DA] p-4 dark:border-[#32342E]">
@@ -165,6 +190,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
         <div className="flex items-center gap-1">
           <ThemeToggle className="h-8 w-8 border-transparent bg-transparent px-0" />
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="rounded-lg p-2 text-[#565C4B] hover:bg-[#E7E3DA]/50 dark:text-[#D7BE96]"
+              aria-label="Admin Console"
+              title="Admin Console"
+            >
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}

@@ -9,10 +9,10 @@ import { connectDB } from "@/lib/db";
 import { buildBarberExecutionBlueprint, buildFaceEnhancementCoach } from "@/lib/recommender";
 import {
   consumeAtomicDailyQuota,
-  DAILY_ASSISTANT_MESSAGE_LIMIT,
   getDailyQuotaUsage,
   type AtomicQuotaResult,
 } from "@/lib/rate-limit";
+import { getSystemConfig } from "@/lib/system-config";
 import { AssistantMessageSchema } from "@/lib/validators";
 import {
   AnalysisSession,
@@ -62,10 +62,14 @@ function defaultDeps(): AssistantServiceDeps {
     ensureDb: async () => {
       await connectDB();
     },
-    getQuotaUsage: (userId) =>
-      getDailyQuotaUsage(userId, "assistant", DAILY_ASSISTANT_MESSAGE_LIMIT),
-    consumeQuota: (userId) =>
-      consumeAtomicDailyQuota(userId, "assistant", DAILY_ASSISTANT_MESSAGE_LIMIT),
+    getQuotaUsage: async (userId) => {
+      const cfg = await getSystemConfig();
+      return getDailyQuotaUsage(userId, "assistant", cfg.assistantDailyQuota);
+    },
+    consumeQuota: async (userId) => {
+      const cfg = await getSystemConfig();
+      return consumeAtomicDailyQuota(userId, "assistant", cfg.assistantDailyQuota);
+    },
     listThreads: async (userId) => {
       const threads = await AssistantThread.find({ userId })
         .sort({ updatedAt: -1 })

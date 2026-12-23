@@ -1,27 +1,27 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/admin-auth";
 import { connectDB } from "@/lib/db";
-import { Feedback } from "@/models/Feedback";
 import { ContactMessage } from "@/models/ContactMessage";
+import { Feedback } from "@/models/Feedback";
+
+export const runtime = "nodejs";
 
 export async function GET() {
-  const authUser = await getCurrentUser();
-  if (!authUser) {
-    return NextResponse.json({ error: "Authentication required.", code: "UNAUTHORIZED" }, { status: 401 });
-  }
-  if (authUser.role !== "admin") {
-    return NextResponse.json({ error: "Administrator access required.", code: "FORBIDDEN" }, { status: 403 });
-  }
+  const gate = await requireAdmin();
+  if (gate.error) return gate.error;
 
   try {
     await connectDB();
-    const [feedback, messages] = await Promise.all([
-      Feedback.find({}).sort({ createdAt: -1 }).limit(50).lean(),
+    const [messages, feedback] = await Promise.all([
       ContactMessage.find({}).sort({ createdAt: -1 }).limit(50).lean(),
+      Feedback.find({}).sort({ createdAt: -1 }).limit(50).lean(),
     ]);
-    return NextResponse.json({ feedback, messages });
+    return NextResponse.json({ messages, feedback });
   } catch (err) {
     console.error("GET /api/admin/messages error:", err);
-    return NextResponse.json({ error: "Unable to load admin inbox.", code: "INTERNAL_ERROR" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Unable to load messages.", code: "INTERNAL_ERROR" },
+      { status: 500 }
+    );
   }
 }
