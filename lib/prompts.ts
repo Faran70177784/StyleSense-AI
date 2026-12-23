@@ -67,7 +67,9 @@ export interface TryOnPromptInput {
   targetColorName?: string | null;
   beardName?: string | null;
   beardDetails?: string | null;
+  mustacheStyle?: string | null;
   mustacheDetails?: string | null;
+  selectionMode?: "auto" | "manual";
   faceShape?: string | null;
   hairTexture?: string | null;
   hairDensity?: string | null;
@@ -93,15 +95,27 @@ export function buildIdentityPreservingTryOnPrompt(input: TryOnPromptInput): str
     .map((p) => p?.trim())
     .filter(Boolean);
 
-  const beardClause =
-    input.beardName && input.beardName.toLowerCase() !== "clean-shaven"
-      ? `and a ${input.beardName}${
-          input.beardDetails ? ` (${input.beardDetails})` : ""
-        } with ${
-          input.mustacheDetails?.trim() ||
-          "a neatly tapered mustache shaped cleanly above the upper lip"
-        }`
-      : "with a clean-shaven jawline and cleanly trimmed upper lip";
+  const hasBeard =
+    Boolean(input.beardName) && input.beardName!.toLowerCase() !== "clean-shaven";
+  const explicitCleanMustache =
+    Boolean(input.mustacheStyle) && input.mustacheStyle!.toLowerCase() === "clean-shaven";
+  const hasMustache =
+    Boolean(input.mustacheStyle) && !explicitCleanMustache;
+  const resolvedMustacheDesc =
+    input.mustacheDetails?.trim() ||
+    (hasMustache
+      ? `a ${input.mustacheStyle!.trim()} mustache shaped cleanly above the upper lip`
+      : explicitCleanMustache
+      ? "a clean-shaven upper lip"
+      : "a neatly tapered mustache shaped cleanly above the upper lip");
+
+  const beardClause = hasBeard
+    ? `and a ${input.beardName}${
+        input.beardDetails ? ` (${input.beardDetails})` : ""
+      } paired with ${resolvedMustacheDesc}`
+    : hasMustache
+    ? `with a clean-shaven jawline and ${resolvedMustacheDesc}`
+    : "with a clean-shaven jawline and cleanly trimmed upper lip";
 
   const normalizedTargetColor = input.targetColorName?.trim().toLowerCase() ?? "";
   const isPreserveColor =

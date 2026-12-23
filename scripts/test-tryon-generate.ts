@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { executeTryOnGenerate, type TryOnGenerateDeps } from "../lib/tryon-generate";
 import { buildIdentityPreservingTryOnPrompt } from "../lib/prompts";
 import { getTryOnCapabilities, type TryOnProvider } from "../lib/tryon-provider";
+import { evaluateManualComboFit, buildBarberExecutionBlueprint } from "../lib/recommender";
+import { TryOnGenerateSchema, BarberCardSchema } from "../lib/validators";
 
 // Valid 64x64 minimal binary PNG buffer built dynamically for realistic upload/provider tests
 function createMinimalValidPngBase64(width = 128, height = 128): { base64: string; buffer: Buffer } {
@@ -335,7 +337,105 @@ async function run() {
   else process.env.ENABLE_EXPERIMENTAL_FLUX2_TRYON = originalFlag;
   console.log("  PASS [9] Explicit FLUX prompt (length, silhouette, beard/mustache, tone) & zero-budget capability checks passed");
 
-  console.log("\nAll 9 generative try-on & Look A/B tests passed!");
+  // 10. Dual-mode selectionMode (auto/manual), mustacheStyle, Manual Fit Score across all 6 face shapes & Barber Blueprint
+  assert.ok(
+    TryOnGenerateSchema.safeParse({
+      analysisId: "507f1f77bcf86cd799439012",
+      hairstyleId: VALID_STYLE._id,
+      beardId: VALID_BEARD._id,
+      mustacheStyle: "Handlebar",
+      selectionMode: "manual",
+      lookSlot: "B",
+    }).success
+  );
+  assert.ok(
+    !TryOnGenerateSchema.safeParse({
+      analysisId: "507f1f77bcf86cd799439012",
+      hairstyleId: VALID_STYLE._id,
+      selectionMode: "invalid_mode",
+    }).success
+  );
+
+  let persistedMustache: string | undefined;
+  let persistedMode: string | undefined;
+  const manualModeRes = await executeTryOnGenerate(
+    {
+      analysisId: "507f1f77bcf86cd799439012",
+      hairstyleId: VALID_STYLE._id,
+      beardId: "clean_shaven",
+      mustacheStyle: "Tapered Pencil",
+      selectionMode: "manual",
+      lookSlot: "B",
+      resizedImageBase64: base64,
+    },
+    makeBaseDeps({
+      persistTryOnJob: async (data) => {
+        persistedMustache = data.mustacheStyle;
+        persistedMode = data.selectionMode;
+        return { id: "507f1f77bcf86cd799439088", privateRoute: null };
+      },
+    })
+  );
+  assert.equal(manualModeRes.status, 201);
+  assert.equal(manualModeRes.body.selectionMode, "manual");
+  assert.equal(manualModeRes.body.mustacheStyle, "Tapered Pencil");
+  assert.equal(persistedMustache, "Tapered Pencil");
+  assert.equal(persistedMode, "manual");
+  assert.ok(String(manualModeRes.body.prompt).toLowerCase().includes("tapered pencil"));
+
+  for (const shape of ["oval", "round", "square", "oblong", "heart", "diamond"]) {
+    const fit = evaluateManualComboFit({
+      hairstyle: {
+        name: VALID_STYLE.name,
+        suitableFaceShapes: ["oval", "heart", "square"],
+        suitableTextures: ["wavy", "straight"],
+        suitableDensities: ["medium"],
+        barberSpec: VALID_STYLE.barberSpec,
+      },
+      beardName: VALID_BEARD.name,
+      mustacheStyle: "Natural Chevron",
+      faceShape: shape,
+      hairTexture: "wavy",
+      hairDensity: "medium",
+    });
+    assert.ok(fit.score >= 42 && fit.score <= 98, `Fit score out of bounds for ${shape}: ${fit.score}`);
+    assert.ok(fit.badge.toLowerCase().includes(shape), `Badge missing shape ${shape}: ${fit.badge}`);
+    assert.ok(fit.tip.length >= 10);
+  }
+
+  const bp = buildBarberExecutionBlueprint(
+    {
+      ...VALID_STYLE,
+      barberSpec: {
+        ...VALID_STYLE.barberSpec,
+        stylingInstructions: "Apply matte clay",
+      },
+    },
+    {
+      beardName: VALID_BEARD.name,
+      mustacheStyle: "Handlebar",
+      faceShape: "heart",
+    }
+  );
+  assert.ok(bp.beardAndMustacheTrim.includes("Handlebar"));
+  assert.ok(bp.readThisToBarber.includes("Handlebar"));
+  assert.ok(
+    BarberCardSchema.safeParse({
+      hairstyleName: VALID_STYLE.name,
+      beardStyleName: VALID_BEARD.name,
+      mustacheStyleName: "Handlebar",
+      topStyle: VALID_STYLE.barberSpec.topStyle,
+      topLength: VALID_STYLE.barberSpec.topLength,
+      sideStyle: VALID_STYLE.barberSpec.sideStyle,
+      fadeType: VALID_STYLE.barberSpec.fadeType,
+      backStyle: VALID_STYLE.barberSpec.backStyle,
+      stylingInstructions: "Apply matte clay",
+      barberBlueprint: bp,
+    }).success
+  );
+  console.log("  PASS [10] Dual-mode selectionMode, mustacheStyle, 6-shape Manual Fit Score & BarberCard blueprint verified");
+
+  console.log("\nAll 10 generative try-on, Dual-Mode & Look A/B tests passed!");
 }
 
 run().catch((err) => {

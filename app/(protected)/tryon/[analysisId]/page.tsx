@@ -11,20 +11,25 @@ import {
   CheckCircle2,
   ClipboardList,
   Download,
+  Eye,
   Info,
   Loader2,
   MessageSquareQuote,
   Palette,
   RotateCcw,
   Scissors,
+  Search,
   ShieldCheck,
+  Sliders,
   Sparkles,
   Star,
   Wand2,
   X,
 } from "lucide-react";
-import { buildBarberExecutionBlueprint } from "@/lib/recommender";
+import { buildBarberExecutionBlueprint, evaluateManualComboFit } from "@/lib/recommender";
+import { getRecommendedMustacheForBeard, MUSTACHE_STYLE_OPTIONS } from "@/lib/mustache-options";
 import { BeforeAfterSlider } from "@/components/tryon/BeforeAfterSlider";
+import { LiveOnFaceMirror } from "@/components/tryon/LiveOnFaceMirror";
 import { AnalysisStepper } from "@/components/ui/AnalysisStepper";
 import { BarberCardModal, type BarberCardStyle } from "@/components/ui/BarberCardModal";
 import type { IBarberSpec } from "@/models/Style";
@@ -46,6 +51,9 @@ interface CatalogueStyleItem {
   description: string;
   referenceImageUrl: string;
   maintenanceLevel: string;
+  suitableFaceShapes?: string[];
+  suitableTextures?: string[];
+  suitableDensities?: string[];
   barberSpec: IBarberSpec;
 }
 
@@ -133,6 +141,10 @@ interface GeneratedResultMeta {
   hairstyleName: string;
   beardId?: string | null;
   beardName: string;
+  mustacheStyle?: string;
+  selectionMode?: "auto" | "manual";
+  fitScore?: number;
+  fitBadge?: string;
   celebritySlug?: string | null;
   celebrityName?: string | null;
   multiReference?: boolean;
@@ -196,8 +208,10 @@ export default function VirtualTryOnPage() {
   const searchParams = useSearchParams();
   const analysisId = params.analysisId;
   const initialStyleId = searchParams.get("styleId") || "";
+  const initialBeardIdQuery = searchParams.get("beardId") || "";
+  const initialModeQuery = searchParams.get("mode");
   const initialCelebritySlug = searchParams.get("celebrity") || "";
-  const compareQuery = searchParams.get("compare") === "1";
+  const compareQuery = searchParams.get("compare") === "1" || initialModeQuery === "manual";
   const lookAQuery = searchParams.get("lookA") || "";
   const lookBQuery = searchParams.get("lookB") || "";
   const rawType = searchParams.get("type");
@@ -205,8 +219,16 @@ export default function VirtualTryOnPage() {
     rawType === "hair_color" ? "hair_color" : "studio";
 
   const [tab, setTab] = useState<"studio" | "hair_color">(initialTab);
+  const [selectionMode, setSelectionMode] = useState<"auto" | "manual">(
+    initialModeQuery === "auto" ? "auto" : "manual"
+  );
+  const [liveMirrorOpen, setLiveMirrorOpen] = useState<boolean>(false);
+  const [styleSearch, setStyleSearch] = useState<string>("");
+  const [styleCategoryFilter, setStyleCategoryFilter] = useState<"all" | "men_hair" | "women_hair">("all");
   const [compareMode, setCompareMode] = useState<boolean>(compareQuery);
-  const [activeSlot, setActiveSlot] = useState<"A" | "B">("A");
+  const [activeSlot, setActiveSlot] = useState<"A" | "B">(
+    initialModeQuery === "manual" ? "B" : "A"
+  );
   const [sliderView, setSliderView] = useState<"orig_a" | "orig_b" | "a_vs_b">("orig_a");
   const [slotConfigs, setSlotConfigs] = useState<{ A: LookSlotConfig; B: LookSlotConfig }>({
     A: { hairstyleId: initialStyleId, beardId: "clean_shaven", toneHex: "", customNotes: "" },
@@ -226,7 +248,8 @@ export default function VirtualTryOnPage() {
   const [activeCelebrity, setActiveCelebrity] = useState<CelebrityTryOnRef | null>(null);
 
   const [selectedHairstyleId, setSelectedHairstyleId] = useState(initialStyleId);
-  const [selectedBeardId, setSelectedBeardId] = useState("clean_shaven");
+  const [selectedBeardId, setSelectedBeardId] = useState(initialBeardIdQuery || "clean_shaven");
+  const [selectedMustache, setSelectedMustache] = useState<string>("Natural Chevron");
   const [customNotes, setCustomNotes] = useState("");
   const [showPrompt, setShowPrompt] = useState(false);
 
@@ -301,6 +324,9 @@ export default function VirtualTryOnPage() {
           defaultHairA;
 
         const defaultBeardA =
+          (initialBeardIdQuery &&
+            beardOptions.some((s) => s._id === initialBeardIdQuery) &&
+            initialBeardIdQuery) ||
           (initialStyleId && beardOptions.some((s) => s._id === initialStyleId) && initialStyleId) ||
           (beardRecIds[0] && beardOptions.some((s) => s._id === beardRecIds[0]) && beardRecIds[0]) ||
           "clean_shaven";
@@ -308,8 +334,10 @@ export default function VirtualTryOnPage() {
           (beardRecIds[1] && beardOptions.some((s) => s._id === beardRecIds[1]) && beardRecIds[1]) ||
           defaultBeardA;
 
-        setSelectedHairstyleId(defaultHairA);
-        setSelectedBeardId(defaultBeardA);
+        const chosenBeardDoc = beardOptions.find((s) => s._id === defaultBeardA);
+        setSelectedHairstyleId(initialModeQuery === "manual" ? defaultHairB : defaultHairA);
+        setSelectedBeardId(initialModeQuery === "manual" ? defaultBeardB : defaultBeardA);
+        setSelectedMustache(getRecommendedMustacheForBeard(chosenBeardDoc?.name));
         setSlotConfigs({
           A: { hairstyleId: defaultHairA, beardId: defaultBeardA, toneHex: "", customNotes: "" },
           B: { hairstyleId: defaultHairB, beardId: defaultBeardB, toneHex: "", customNotes: "" },
@@ -326,7 +354,7 @@ export default function VirtualTryOnPage() {
     return () => {
       active = false;
     };
-  }, [analysisId, initialStyleId, initialCelebritySlug, lookAQuery, lookBQuery]);
+  }, [analysisId, initialStyleId, initialBeardIdQuery, initialModeQuery, initialCelebritySlug, lookAQuery, lookBQuery]);
 
   // Animate the 4-step generation stepper while processing is active
   useEffect(() => {
@@ -394,6 +422,112 @@ export default function VirtualTryOnPage() {
   );
 
   const selectedBeardName = selectedBeard ? selectedBeard.name : "Clean-Shaven";
+
+  const filteredHairstyleList = useMemo(() => {
+    const q = styleSearch.trim().toLowerCase();
+    return hairstyleList.filter((s) => {
+      if (styleCategoryFilter !== "all" && s.category !== styleCategoryFilter) return false;
+      if (q && !s.name.toLowerCase().includes(q) && !s.description.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [hairstyleList, styleSearch, styleCategoryFilter]);
+
+  const liveManualFit = useMemo(() => {
+    if (!selectedHairstyle) return null;
+    const hairTraits =
+      sessionData?.hairAnalysis?.userConfirmed || sessionData?.hairAnalysis?.aiEstimates;
+    return evaluateManualComboFit({
+      hairstyle: selectedHairstyle,
+      beardName: selectedBeardName,
+      mustacheStyle: selectedMustache,
+      faceShape: sessionData?.session?.confirmedFaceShape,
+      hairTexture: hairTraits?.hairTexture,
+      hairDensity: hairTraits?.hairDensity,
+    });
+  }, [
+    selectedHairstyle,
+    selectedBeardName,
+    selectedMustache,
+    sessionData?.session?.confirmedFaceShape,
+    sessionData?.hairAnalysis?.userConfirmed,
+    sessionData?.hairAnalysis?.aiEstimates,
+  ]);
+
+  function switchSelectionMode(nextMode: "auto" | "manual") {
+    setSelectionMode(nextMode);
+    setActiveCelebrity(null);
+    if (nextMode === "auto") {
+      switchActiveSlot("A");
+      const topHair = recommendedHairIds[0] || hairstyleList[0]?._id || "";
+      const topBeard = recommendedBeardIds[0] || "clean_shaven";
+      const topBeardDoc = beardList.find((b) => b._id === topBeard);
+      if (topHair) setSelectedHairstyleId(topHair);
+      setSelectedBeardId(topBeard);
+      setSelectedMustache(getRecommendedMustacheForBeard(topBeardDoc?.name));
+      setStudioTintHex("");
+    } else {
+      setCompareMode(true);
+      switchActiveSlot("B");
+    }
+  }
+
+  async function selectSlotAsFinalLook(slotKey: "A" | "B") {
+    const slotItem = slotResults[slotKey];
+    if (!slotItem) return;
+    setSavingLookbook(true);
+    setError("");
+    try {
+      const compactPreview = slotItem.url.startsWith("data:image/")
+        ? await compressUrlToLookbookJpeg(slotItem.url)
+        : slotItem.url.startsWith("/api/images/")
+        ? undefined
+        : await compressUrlToLookbookJpeg(slotItem.url);
+
+      const res = await fetch("/api/tryon/lookbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          analysisId,
+          hairstyleId: slotItem.meta.hairstyleId,
+          beardId: slotItem.meta.beardId ?? "clean_shaven",
+          mustacheStyle: slotItem.meta.mustacheStyle ?? selectedMustache,
+          selectionMode: slotKey === "A" ? "auto" : "manual",
+          tryOnJobId: slotItem.meta.tryOnJobId,
+          provider: slotItem.meta.provider,
+          modelUsed: slotItem.meta.modelUsed,
+          prompt: slotItem.meta.prompt,
+          renderedImageBase64: compactPreview,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.id) {
+        setLookbookSavedId(json.id);
+      }
+      openSlotBarberCard({
+        hairstyleName: slotItem.meta.hairstyleName,
+        category: "men_hair",
+        referenceImageUrl: slotItem.referenceImageUrl,
+        maintenanceLevel: slotItem.maintenanceLevel,
+        hairstyleId: slotItem.meta.hairstyleId,
+        beardStyleId: slotItem.meta.beardId,
+        beardName: slotItem.meta.beardName,
+        mustacheStyle: slotItem.meta.mustacheStyle ?? selectedMustache,
+        toneName: slotItem.meta.toneName,
+        tryOnJobId: json?.id ?? slotItem.meta.tryOnJobId,
+        previewUrl: slotItem.url,
+        barberSpec: slotItem.barberSpec,
+      });
+      setNotice(
+        `Selected ${slotKey === "A" ? "Auto AI Best (Look A)" : "My Manual Pick (Look B)"} as your Final Look and opened your tailored Barber Blueprint Card.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not finalize selected look.");
+    } finally {
+      setSavingLookbook(false);
+    }
+  }
 
   const generationSteps = useMemo(
     () => [
@@ -763,7 +897,9 @@ export default function VirtualTryOnPage() {
           hairstyleId: activeCelebrity ? undefined : selectedHairstyle?._id,
           celebritySlug: activeCelebrity ? activeCelebrity.slug : undefined,
           beardId: activeCelebrity ? undefined : selectedBeardId,
-          lookSlot: compareMode ? activeSlot : undefined,
+          mustacheStyle: activeCelebrity ? undefined : selectedMustache,
+          selectionMode,
+          lookSlot: compareMode ? activeSlot : selectionMode === "auto" ? "A" : "B",
           targetColorName: activeToneName,
           customNotes: customNotes.trim() || undefined,
           width: targetW,
@@ -794,6 +930,10 @@ export default function VirtualTryOnPage() {
         hairstyleName: data.hairstyleName,
         beardId: activeCelebrity ? null : selectedBeard?._id ?? null,
         beardName: data.beardName,
+        mustacheStyle: data.mustacheStyle ?? selectedMustache,
+        selectionMode: data.selectionMode ?? selectionMode,
+        fitScore: liveManualFit?.score,
+        fitBadge: liveManualFit?.badge,
         celebritySlug: data.celebritySlug ?? activeCelebrity?.slug ?? null,
         celebrityName: data.celebrityName ?? activeCelebrity?.name ?? null,
         multiReference: Boolean(data.multiReference),
@@ -880,6 +1020,8 @@ export default function VirtualTryOnPage() {
           analysisId,
           hairstyleId: resultMeta.celebritySlug ? undefined : selectedHairstyle?._id,
           beardId: resultMeta.celebritySlug ? undefined : selectedBeardId,
+          mustacheStyle: resultMeta.mustacheStyle ?? selectedMustache,
+          selectionMode: resultMeta.selectionMode ?? selectionMode,
           tryOnJobId: resultMeta.tryOnJobId,
           provider: resultMeta.provider,
           modelUsed: resultMeta.modelUsed,
@@ -965,6 +1107,7 @@ export default function VirtualTryOnPage() {
     hairstyleId?: string;
     beardStyleId?: string | null;
     beardName: string;
+    mustacheStyle?: string;
     toneName?: string;
     tryOnJobId?: string | null;
     previewUrl?: string | null;
@@ -983,6 +1126,7 @@ export default function VirtualTryOnPage() {
       {
         beardName: opts.beardName,
         beardDetails: opts.barberSpec.beardDetails,
+        mustacheStyle: opts.mustacheStyle ?? selectedMustache,
         faceShape: sessionData?.session?.confirmedFaceShape,
         customNotes,
       }
@@ -996,6 +1140,8 @@ export default function VirtualTryOnPage() {
       confirmedFaceShape: sessionData?.session?.confirmedFaceShape,
       hairCharacteristics: traitSummary,
       hairColorTone: opts.toneName,
+      beardStyleName: opts.beardName,
+      mustacheStyleName: opts.mustacheStyle ?? selectedMustache,
       barberBlueprint: blueprint,
       sessionId: analysisId,
       hairstyleId: opts.hairstyleId,
@@ -1103,25 +1249,51 @@ export default function VirtualTryOnPage() {
             ))}
           </div>
           {tab === "studio" && (
-            <button
-              type="button"
-              onClick={() => setCompareMode((v) => !v)}
-              aria-pressed={compareMode}
-              className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
-                compareMode
-                  ? "border-[#B69A70] bg-[#B69A70]/20 text-[#20211F]"
-                  : "border-[#E7E3DA] bg-white text-[#5F5E57] hover:border-[#B69A70] hover:text-[#20211F]"
-              }`}
-            >
-              {compareMode ? "Comparing Look A vs B" : "Compare Look A vs Look B"}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setLiveMirrorOpen((v) => !v)}
+                aria-pressed={liveMirrorOpen}
+                data-testid="toggle-live-mirror"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+                  liveMirrorOpen
+                    ? "border-[#B69A70] bg-[#1E1F1C] text-[#E5CFA9]"
+                    : "border-[#E7E3DA] bg-white text-[#5F5E57] hover:border-[#B69A70] hover:text-[#20211F]"
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                {liveMirrorOpen ? "Live Mirror Active" : "Live On-Face Mirror"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCompareMode((v) => !v)}
+                aria-pressed={compareMode}
+                className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+                  compareMode
+                    ? "border-[#B69A70] bg-[#B69A70]/20 text-[#20211F]"
+                    : "border-[#E7E3DA] bg-white text-[#5F5E57] hover:border-[#B69A70] hover:text-[#20211F]"
+                }`}
+              >
+                {compareMode ? "Auto vs. Manual Active" : "Compare Auto vs. Manual"}
+              </button>
+            </>
           )}
         </div>
       </div>
 
       <div className="grid gap-6 md:grid-cols-12">
-        {/* Left Viewport: Portrait / Skeleton Stepper / Before-After Slider */}
+        {/* Left Viewport: Portrait / Skeleton Stepper / Live Mirror / Before-After Slider */}
         <div className="space-y-4 md:col-span-7">
+          {liveMirrorOpen && !processing && (
+            <LiveOnFaceMirror
+              sourceUrl={sourceUrl}
+              hairstyleName={selectedHairstyle?.name || "Selected Style"}
+              beardName={selectedBeardName}
+              mustacheStyle={selectedMustache}
+              tintHex={studioTintHex}
+              fitBadge={liveManualFit?.badge}
+            />
+          )}
           {processing ? (
             <div
               aria-busy="true"
@@ -1239,18 +1411,21 @@ export default function VirtualTryOnPage() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-[#20211F]">Look {slotKey}</span>
+                          <span className="font-semibold text-[#20211F]">
+                            {slotKey === "A" ? "Look A · Auto AI Best" : "Look B · My Manual Pick"}
+                          </span>
                           {slotItem ? (
                             <span className="rounded-full bg-[#242521] px-2 py-0.5 text-[10px] font-semibold text-[#B69A70]">
-                              {slotItem.meta.isLiveGenerative ? "FLUX.2 AI" : "Colour Tint Only"}
+                              {slotItem.meta.fitScore ? `${slotItem.meta.fitScore}% Fit · ` : ""}
+                              {slotItem.meta.isLiveGenerative ? "FLUX.2 AI" : "On-Device"}
                             </span>
                           ) : (
                             <button
                               type="button"
-                              onClick={() => switchActiveSlot(slotKey)}
+                              onClick={() => switchSelectionMode(slotKey === "A" ? "auto" : "manual")}
                               className="text-[11px] font-semibold text-[#737A66] underline underline-offset-2"
                             >
-                              Configure Look {slotKey} →
+                              Configure {slotKey === "A" ? "Auto AI" : "Manual"} →
                             </button>
                           )}
                         </div>
@@ -1264,7 +1439,16 @@ export default function VirtualTryOnPage() {
                             />
                             <p className="font-semibold text-[#20211F]">
                               {slotItem.meta.hairstyleName} · {slotItem.meta.beardName}
+                              {slotItem.meta.mustacheStyle &&
+                              slotItem.meta.mustacheStyle !== "Clean-Shaven"
+                                ? ` · ${slotItem.meta.mustacheStyle}`
+                                : ""}
                             </p>
+                            {slotItem.meta.toneName && (
+                              <p className="text-[10px] font-medium text-[#5F5E57]">
+                                Tone: {slotItem.meta.toneName}
+                              </p>
+                            )}
                             {slotItem.meta.effectSummary && (
                               <p className="text-[11px] leading-relaxed text-[#5F5E57]">
                                 {slotItem.meta.effectSummary}
@@ -1272,25 +1456,13 @@ export default function VirtualTryOnPage() {
                             )}
                             <button
                               type="button"
-                              onClick={() =>
-                                openSlotBarberCard({
-                                  hairstyleName: slotItem.meta.hairstyleName,
-                                  category: "men_hair",
-                                  referenceImageUrl: slotItem.referenceImageUrl,
-                                  maintenanceLevel: slotItem.maintenanceLevel,
-                                  hairstyleId: slotItem.meta.hairstyleId,
-                                  beardStyleId: slotItem.meta.beardId,
-                                  beardName: slotItem.meta.beardName,
-                                  toneName: slotItem.meta.toneName,
-                                  tryOnJobId: slotItem.meta.tryOnJobId,
-                                  previewUrl: slotItem.url,
-                                  barberSpec: slotItem.barberSpec,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 rounded-full border border-[#E7E3DA] bg-white px-3 py-1 text-[11px] font-semibold text-[#20211F] hover:border-[#B69A70]"
+                              disabled={savingLookbook}
+                              onClick={() => selectSlotAsFinalLook(slotKey)}
+                              data-testid={`select-final-look-${slotKey}`}
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#242521] px-3 py-2 text-[11px] font-semibold text-[#F7F5F0] transition hover:bg-[#2F312B]"
                             >
-                              <ClipboardList className="h-3 w-3 text-[#737A66]" aria-hidden="true" />
-                              Look {slotKey} Barber Card
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#B69A70]" aria-hidden="true" />
+                              Select This as My Final Look
                             </button>
                           </div>
                         ) : (
@@ -1491,23 +1663,65 @@ export default function VirtualTryOnPage() {
                   </div>
                 )}
 
-                {compareMode && (
-                  <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-1.5">
-                    {(["A", "B"] as const).map((slot) => (
+                {/* Dual-Mode Switcher: Automatic AI vs Manual Custom */}
+                {!activeCelebrity && (
+                  <div className="space-y-2">
+                    <div
+                      role="tablist"
+                      aria-label="Try-on selection mode"
+                      className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E7E3DA] bg-[#FCFBF8] p-1.5"
+                    >
                       <button
-                        key={slot}
                         type="button"
-                        onClick={() => switchActiveSlot(slot)}
-                        className={`rounded-xl py-2 text-xs font-semibold transition-colors ${
-                          activeSlot === slot
+                        role="tab"
+                        aria-selected={selectionMode === "auto"}
+                        data-testid="mode-auto-btn"
+                        onClick={() => switchSelectionMode("auto")}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-colors ${
+                          selectionMode === "auto"
                             ? "bg-[#242521] text-[#F7F5F0]"
                             : "text-[#5F5E57] hover:bg-white hover:text-[#20211F]"
                         }`}
                       >
-                        Editing Look {slot}
-                        {slotResults[slot] ? " ✓" : ""}
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        Auto AI (Look A){slotResults.A ? " ✓" : ""}
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={selectionMode === "manual"}
+                        data-testid="mode-manual-btn"
+                        onClick={() => switchSelectionMode("manual")}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-colors ${
+                          selectionMode === "manual"
+                            ? "bg-[#242521] text-[#F7F5F0]"
+                            : "text-[#5F5E57] hover:bg-white hover:text-[#20211F]"
+                        }`}
+                      >
+                        <Sliders className="h-3.5 w-3.5" aria-hidden="true" />
+                        Manual Mix (Look B){slotResults.B ? " ✓" : ""}
+                      </button>
+                    </div>
+
+                    {/* Real-time Manual Fit Score & Advisory Badge */}
+                    {liveManualFit && (
+                      <div
+                        data-testid="manual-fit-advisory"
+                        className="rounded-2xl border border-[#B69A70]/45 bg-[#FCFBF8] px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#20211F]">
+                            {liveManualFit.badge}
+                          </span>
+                          <span className="rounded-full bg-[#B69A70]/20 px-2 py-0.5 text-[10px] font-semibold text-[#6C5839] dark:text-[#E5CFA9]">
+                            {selectionMode === "auto" ? "#1 AI Predicted" : "Live Fit Score"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-[#5F5E57]">
+                          {liveManualFit.tip}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1519,18 +1733,49 @@ export default function VirtualTryOnPage() {
                   >
                     1. Target Hairstyle
                   </label>
+                  {selectionMode === "manual" && (
+                    <div className="flex gap-1.5">
+                      <div className="relative flex-1">
+                        <Search
+                          className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5F5E57]"
+                          aria-hidden="true"
+                        />
+                        <input
+                          type="search"
+                          value={styleSearch}
+                          onChange={(e) => setStyleSearch(e.target.value)}
+                          placeholder="Search all styles..."
+                          aria-label="Search hairstyles"
+                          className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] py-1.5 pl-8 pr-2.5 text-xs text-[#20211F]"
+                        />
+                      </div>
+                      <select
+                        aria-label="Filter hairstyle category"
+                        value={styleCategoryFilter}
+                        onChange={(e) =>
+                          setStyleCategoryFilter(e.target.value as "all" | "men_hair" | "women_hair")
+                        }
+                        className="rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-2 py-1.5 text-xs text-[#20211F]"
+                      >
+                        <option value="all">All</option>
+                        <option value="men_hair">Men&apos;s</option>
+                        <option value="women_hair">Women&apos;s</option>
+                      </select>
+                    </div>
+                  )}
                   <select
                     id="tryon-hairstyle-select"
                     value={selectedHairstyle?._id || ""}
                     onChange={(e) => {
                       setSelectedHairstyleId(e.target.value);
+                      setSelectionMode("manual");
                       setLookbookSavedId(null);
                     }}
                     className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-xs font-medium text-[#20211F] focus:border-[#737A66] focus:outline-none"
                   >
                     {recommendedHairIds.length > 0 && (
                       <optgroup label="Recommended for Your Profile">
-                        {hairstyleList
+                        {filteredHairstyleList
                           .filter((s) => recommendedHairIds.includes(s._id))
                           .map((s) => (
                             <option key={s._id} value={s._id}>
@@ -1540,7 +1785,7 @@ export default function VirtualTryOnPage() {
                       </optgroup>
                     )}
                     <optgroup label="All Catalogue Hairstyles">
-                      {hairstyleList
+                      {filteredHairstyleList
                         .filter((s) => !recommendedHairIds.includes(s._id))
                         .map((s) => (
                           <option key={s._id} value={s._id}>
@@ -1576,45 +1821,71 @@ export default function VirtualTryOnPage() {
                   )}
                 </div>
 
-                {/* Beard Pairing Selector */}
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="tryon-beard-select"
-                    className="block text-xs font-semibold text-[#20211F]"
-                  >
-                    2. Beard Pairing
-                  </label>
-                  <select
-                    id="tryon-beard-select"
-                    value={selectedBeardId}
-                    onChange={(e) => {
-                      setSelectedBeardId(e.target.value);
-                      setLookbookSavedId(null);
-                    }}
-                    className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-xs font-medium text-[#20211F] focus:border-[#737A66] focus:outline-none"
-                  >
-                    <option value="clean_shaven">Clean-Shaven (No Facial Hair)</option>
-                    {recommendedBeardIds.length > 0 && (
-                      <optgroup label="Recommended Pairings">
+                {/* Beard & Dedicated Mustache Selectors */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="tryon-beard-select"
+                      className="block text-xs font-semibold text-[#20211F]"
+                    >
+                      2. Beard Style
+                    </label>
+                    <select
+                      id="tryon-beard-select"
+                      value={selectedBeardId}
+                      onChange={(e) => {
+                        setSelectedBeardId(e.target.value);
+                        setLookbookSavedId(null);
+                      }}
+                      className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-xs font-medium text-[#20211F] focus:border-[#737A66] focus:outline-none"
+                    >
+                      <option value="clean_shaven">Clean-Shaven</option>
+                      {recommendedBeardIds.length > 0 && (
+                        <optgroup label="Recommended">
+                          {beardList
+                            .filter((s) => recommendedBeardIds.includes(s._id))
+                            .map((s) => (
+                              <option key={s._id} value={s._id}>
+                                ★ {s.name}
+                              </option>
+                            ))}
+                        </optgroup>
+                      )}
+                      <optgroup label="All Beard Styles">
                         {beardList
-                          .filter((s) => recommendedBeardIds.includes(s._id))
+                          .filter((s) => !recommendedBeardIds.includes(s._id))
                           .map((s) => (
                             <option key={s._id} value={s._id}>
-                              ★ {s.name}
+                              {s.name}
                             </option>
                           ))}
                       </optgroup>
-                    )}
-                    <optgroup label="All Beard Styles">
-                      {beardList
-                        .filter((s) => !recommendedBeardIds.includes(s._id))
-                        .map((s) => (
-                          <option key={s._id} value={s._id}>
-                            {s.name}
-                          </option>
-                        ))}
-                    </optgroup>
-                  </select>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="tryon-mustache-select"
+                      className="block text-xs font-semibold text-[#20211F]"
+                    >
+                      3. Mustache Style
+                    </label>
+                    <select
+                      id="tryon-mustache-select"
+                      value={selectedMustache}
+                      onChange={(e) => {
+                        setSelectedMustache(e.target.value);
+                        setLookbookSavedId(null);
+                      }}
+                      className="w-full rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2.5 text-xs font-medium text-[#20211F] focus:border-[#737A66] focus:outline-none"
+                    >
+                      {MUSTACHE_STYLE_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 {/* Optional Hair Tone Accent + Barber Notes */}
@@ -1732,7 +2003,9 @@ export default function VirtualTryOnPage() {
                         <Sparkles className="h-4 w-4 text-[#B69A70]" aria-hidden="true" />
                         {activeCelebrity
                           ? `Generate ${activeCelebrity.name} Look (FLUX.2)`
-                          : "Generate AI Hairstyle & Beard Preview"}
+                          : selectionMode === "auto"
+                          ? "Render Auto AI Look A (FLUX.2)"
+                          : "Render Photorealistic AI Look (FLUX.2)"}
                       </button>
                       <button
                         type="button"

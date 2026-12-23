@@ -75,6 +75,7 @@ export async function POST(req: Request) {
       {
         beardName: parsed.data.beardStyleName,
         beardDetails: parsed.data.beardDetails,
+        mustacheStyle: parsed.data.mustacheStyleName,
         faceShape: parsed.data.faceShapeEstimate,
         customNotes: parsed.data.barberNotes,
       }
@@ -99,6 +100,7 @@ export async function POST(req: Request) {
       title: parsed.data.title || parsed.data.hairstyleName,
       hairstyleName: parsed.data.hairstyleName,
       beardStyleName: parsed.data.beardStyleName,
+      mustacheStyleName: parsed.data.mustacheStyleName,
       faceShapeEstimate: parsed.data.faceShapeEstimate,
       hairCharacteristics: parsed.data.hairCharacteristics,
       preferredLength: parsed.data.preferredLength,

@@ -24,6 +24,8 @@ export interface BarberCardStyle {
   sessionId?: string | null;
   hairstyleId?: string | null;
   beardStyleId?: string | null;
+  beardStyleName?: string | null;
+  mustacheStyleName?: string | null;
   tryOnJobId?: string | null;
   tryOnPreviewUrl?: string | null;
 }
@@ -132,6 +134,8 @@ export function BarberCardModal({
           tryOnJobId: style.tryOnJobId || undefined,
           tryOnPreviewUrl: style.tryOnPreviewUrl || undefined,
           hairstyleName: style.name,
+          beardStyleName: style.beardStyleName || undefined,
+          mustacheStyleName: style.mustacheStyleName || undefined,
           faceShapeEstimate: style.confirmedFaceShape || undefined,
           hairCharacteristics: style.hairCharacteristics || undefined,
           maintenancePreference: style.maintenanceLevel,

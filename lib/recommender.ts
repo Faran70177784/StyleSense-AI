@@ -360,6 +360,7 @@ export function buildBarberExecutionBlueprint(
   options?: {
     beardName?: string | null;
     beardDetails?: string | null;
+    mustacheStyle?: string | null;
     faceShape?: string | null;
     customNotes?: string | null;
   }
@@ -373,17 +374,29 @@ export function buildBarberExecutionBlueprint(
       : `${spec.sideStyle}; ${spec.backStyle} with natural tapered sideburns around mid-ear.`;
 
   const beardNameClean = options?.beardName?.trim();
+  const mustacheClean = options?.mustacheStyle?.trim();
+  const hasBeard = Boolean(beardNameClean) && beardNameClean!.toLowerCase() !== "clean-shaven";
+  const hasMustache = Boolean(mustacheClean) && mustacheClean!.toLowerCase() !== "clean-shaven";
+
+  const mustachePart = hasMustache
+    ? `Mustache: ${mustacheClean} trimmed neatly above the upper lip line.`
+    : mustacheClean
+    ? "Mustache: clean-shaven upper lip."
+    : "";
+
   const effectiveBeard =
     options?.beardDetails ||
     spec.beardDetails ||
-    (beardNameClean && beardNameClean.toLowerCase() !== "clean-shaven"
+    (hasBeard
       ? `${beardNameClean}: neatly tapered cheeklines, upper-lip mustache trim clear of lip border, and crisp two-finger neckline`
       : "Clean-shaven jaw finish or 2mm ultra-neat shadow with crisp sideburn blend and razor-clean neck");
 
   const beardAndMustacheTrim =
-    beardNameClean && beardNameClean.toLowerCase() === "clean-shaven"
-      ? "Clean-shaven jawline and upper lip with tapered mid-ear sideburns."
-      : `${effectiveBeard}.`;
+    !hasBeard && beardNameClean?.toLowerCase() === "clean-shaven"
+      ? hasMustache
+        ? `Clean-shaven jawline paired with a ${mustacheClean} mustache cleanly lined above the upper lip.`
+        : "Clean-shaven jawline and upper lip with tapered mid-ear sideburns."
+      : `${effectiveBeard}.${mustachePart ? ` ${mustachePart}` : ""}`;
 
   const noteTail = options?.customNotes?.trim() ? ` (${options.customNotes.trim()})` : "";
   const faceNote =
@@ -391,10 +404,16 @@ export function buildBarberExecutionBlueprint(
       ? ` to balance my ${options.faceShape} face proportions`
       : "";
 
+  const facialHairChairPhrase = hasBeard
+    ? `a crisp ${beardNameClean}${hasMustache ? ` with a ${mustacheClean} mustache` : ""}`
+    : hasMustache
+    ? `clean cheeks with a ${mustacheClean} mustache`
+    : "clean natural sideburns";
+
   const readThisToBarber =
     style.category === "beard"
-      ? `"Please shape my beard into a ${style.name} keeping ${spec.topLength} with ${spec.fadeType.toLowerCase()}.${noteTail ? ` Extra note:${noteTail}.` : ""} Trim the mustache neatly above my upper lip and set a crisp neckline two fingers above my Adam's apple."`
-      : `"I'd like a ${style.name}${faceNote}: keep the top around ${spec.topLength} with ${spec.topStyle.toLowerCase()}, and blend the sides using a ${spec.fadeType.toLowerCase()}. Keep ${spec.backStyle.toLowerCase()} at the nape and align ${beardNameClean && beardNameClean.toLowerCase() !== "clean-shaven" ? `a crisp ${beardNameClean}` : "clean natural sideburns"}${noteTail}."`;
+      ? `"Please shape my beard into a ${style.name} keeping ${spec.topLength} with ${spec.fadeType.toLowerCase()}.${noteTail ? ` Extra note:${noteTail}.` : ""} Trim the mustache ${hasMustache ? `into a ${mustacheClean} style` : "neatly"} above my upper lip and set a crisp neckline two fingers above my Adam's apple."`
+      : `"I'd like a ${style.name}${faceNote}: keep the top around ${spec.topLength} with ${spec.topStyle.toLowerCase()}, and blend the sides using a ${spec.fadeType.toLowerCase()}. Keep ${spec.backStyle.toLowerCase()} at the nape and align ${facialHairChairPhrase}${noteTail}."`;
 
   return {
     clipperGuardProgression,
@@ -549,4 +568,98 @@ export function buildFaceEnhancementCoach(
       },
     ],
   };
+}
+
+export interface ManualComboFitResult {
+  score: number; // 0..100
+  badge: string;
+  tip: string;
+  effectLine: string;
+}
+
+const FACE_SHAPE_FIT_TIPS: Record<string, string> = {
+  oval: "your balanced oval proportions handle almost any fade height cleanly",
+  round: "keep sides tapered #1–#2 with slight crown height to elongate your silhouette",
+  square: "soften temple weight and keep a subtle tapered jaw fade for refined structure",
+  oblong: "avoid excessive vertical height on top; light fringe or side weight balances length",
+  heart: "keep sides tapered #1–#2 to balance upper width and add subtle lower-jaw weight",
+  diamond: "preserve soft temple fullness and textured brow framing to harmonize cheekbones",
+};
+
+/**
+ * Computes a real-time deterministic Manual Fit Score & Advisory Badge for any user-selected
+ * haircut + beard + mustache combo against their detected face shape and hair texture.
+ */
+export function evaluateManualComboFit(input: {
+  hairstyle: {
+    name: string;
+    suitableFaceShapes?: string[];
+    suitableTextures?: string[];
+    suitableDensities?: string[];
+    barberSpec?: Partial<IBarberSpec>;
+  };
+  beardName?: string | null;
+  mustacheStyle?: string | null;
+  faceShape?: string | null;
+  hairTexture?: string | null;
+  hairDensity?: string | null;
+}): ManualComboFitResult {
+  const shape = (input.faceShape || "").toLowerCase();
+  const validShape = FACE_SHAPE_FIT_TIPS[shape] ? shape : "";
+  const texture = (input.hairTexture || "").toLowerCase();
+  const density = (input.hairDensity || "").toLowerCase();
+
+  let score = 62;
+  const shapes = input.hairstyle.suitableFaceShapes ?? [];
+  const textures = input.hairstyle.suitableTextures ?? [];
+  const densities = input.hairstyle.suitableDensities ?? [];
+
+  if (validShape) {
+    score += shapes.includes(validShape) ? 20 : -6;
+  } else {
+    score += 8;
+  }
+
+  if (texture && texture !== "unknown") {
+    score += textures.includes(texture) ? 11 : -5;
+  } else {
+    score += 5;
+  }
+
+  if (density && density !== "unknown") {
+    score += densities.includes(density) ? 5 : -3;
+  }
+
+  const beardLower = (input.beardName || "").toLowerCase();
+  const hasBeard = Boolean(beardLower) && beardLower !== "clean-shaven";
+  if (validShape === "heart" || validShape === "diamond" || validShape === "round") {
+    score += hasBeard ? 4 : -1;
+  } else if (validShape === "oblong" && beardLower.includes("full")) {
+    score -= 4;
+  } else if (validShape === "oval" || validShape === "square") {
+    score += 2;
+  }
+
+  const bounded = Math.max(42, Math.min(98, Math.round(score)));
+  const shapeLabel = validShape
+    ? `${validShape.charAt(0).toUpperCase()}${validShape.slice(1)} Face`
+    : "Your Profile";
+
+  const badge = `${bounded}% Fit for ${shapeLabel}`;
+  const tip = validShape
+    ? `Tip: ${FACE_SHAPE_FIT_TIPS[validShape]}.`
+    : "Tip: confirm your face scan for sharper proportion-matched guidance.";
+
+  const mustacheSuffix =
+    input.mustacheStyle && input.mustacheStyle.toLowerCase() !== "clean-shaven"
+      ? ` + ${input.mustacheStyle} mustache`
+      : "";
+  const beardLabel = hasBeard ? input.beardName : "Clean-Shaven";
+  const fadeHint = input.hairstyle.barberSpec?.fadeType
+    ? ` with ${input.hairstyle.barberSpec.fadeType.toLowerCase()}`
+    : "";
+
+  const effectLine = `Frames ${shapeLabel.toLowerCase()} using ${input.hairstyle.name}${fadeHint} paired with ${beardLabel}${mustacheSuffix}.`;
+
+  return { score: bounded, badge, tip, effectLine };
 }
