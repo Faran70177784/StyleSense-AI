@@ -467,7 +467,7 @@ export default function SettingsPage() {
             </div>
           </div>
           <span className="rounded-full border border-[#B69A70]/40 bg-[#FCFBF8] px-3 py-1 font-mono text-[11px] font-semibold text-[#6C5839]">
-            Release v4.1-final
+            Release v4.4-final
           </span>
         </div>
 
