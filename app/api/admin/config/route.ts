@@ -60,15 +60,32 @@ export async function PATCH(req: Request) {
   }
 
   try {
+    const before = await getSystemConfig({ bypassCache: true });
     const updated = await updateSystemConfig(parsed.data, gate.user!.email);
+
+    const diffs: string[] = [];
+    if (parsed.data.resetDefaults) {
+      diffs.push("reset_to_safe_defaults");
+    } else {
+      for (const k of changedKeys) {
+        const key = k as keyof typeof before;
+        if (before[key] !== updated[key]) {
+          diffs.push(`${k}: ${String(before[key])} -> ${String(updated[key])}`);
+        }
+      }
+    }
+    const changesSummary = diffs.join("; ") || changedKeys.join(", ");
 
     await recordAdminAudit({
       actorId: gate.user!.id,
       actorEmail: gate.user!.email,
-      action: "update_system_config",
+      action: parsed.data.resetDefaults ? "reset_system_config_defaults" : "update_system_config",
       targetType: "system_config",
       targetId: "default",
-      summary: `Updated system config: ${changedKeys.join(", ")}`,
+      summary: parsed.data.resetDefaults
+        ? "Reset SystemConfig to safe defaults"
+        : `Updated system config: ${changedKeys.join(", ")}`,
+      changesSummary,
     });
 
     return NextResponse.json({ config: updated });

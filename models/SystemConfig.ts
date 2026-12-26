@@ -6,7 +6,9 @@ export interface ISystemConfig extends Document {
   enableAssistant: boolean;
   enableCelebrityLookbook: boolean;
   enablePublicQrSharing: boolean;
+  allowNewRegistrations: boolean;
   maintenanceBannerEnabled: boolean;
+  maintenanceBannerSeverity: "info" | "warning" | "maintenance";
   maintenanceBannerText: string;
   tryOnDailyQuota: number;
   assistantDailyQuota: number;
@@ -22,7 +24,13 @@ const SystemConfigSchema = new Schema<ISystemConfig>(
     enableAssistant: { type: Boolean, default: true },
     enableCelebrityLookbook: { type: Boolean, default: true },
     enablePublicQrSharing: { type: Boolean, default: true },
+    allowNewRegistrations: { type: Boolean, default: true },
     maintenanceBannerEnabled: { type: Boolean, default: false },
+    maintenanceBannerSeverity: {
+      type: String,
+      enum: ["info", "warning", "maintenance"],
+      default: "info",
+    },
     maintenanceBannerText: { type: String, trim: true, maxlength: 280, default: "" },
     tryOnDailyQuota: { type: Number, min: 1, max: 50, default: 5 },
     assistantDailyQuota: { type: Number, min: 5, max: 200, default: 30 },

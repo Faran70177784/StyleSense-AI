@@ -20,6 +20,14 @@ const AdminUserPatchSchema = z
     message: "Provide role or status to update.",
   });
 
+function escapeCsvCell(value: unknown): string {
+  const s = String(value ?? "");
+  if (/[",\r\n]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
 export async function GET(req: Request) {
   const gate = await requireAdmin();
   if (gate.error) return gate.error;
@@ -28,10 +36,12 @@ export async function GET(req: Request) {
     await connectDB();
     const { searchParams } = new URL(req.url);
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const limit = Math.min(50, Math.max(5, Number(searchParams.get("limit")) || 20));
+    const limit = Math.min(100, Math.max(5, Number(searchParams.get("limit")) || 20));
     const search = (searchParams.get("search") || "").trim();
     const roleFilter = (searchParams.get("role") || "").trim();
     const statusFilter = (searchParams.get("status") || "").trim();
+    const sortBy = (searchParams.get("sort") || "newest").trim();
+    const format = (searchParams.get("format") || "json").trim().toLowerCase();
 
     const filter: Record<string, unknown> = {};
     if (roleFilter === "user" || roleFilter === "admin") {
@@ -50,19 +60,22 @@ export async function GET(req: Request) {
       ];
     }
 
+    const isCsv = format === "csv";
     const [total, users, publicQrCards] = await Promise.all([
       User.countDocuments(filter),
       User.find(filter)
         .select("_id name email role status createdAt")
         .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
+        .skip(isCsv ? 0 : (page - 1) * limit)
+        .limit(isCsv ? 500 : limit)
         .lean(),
-      BarberCard.find({ isPublicShared: true, shareToken: { $exists: true, $ne: null } })
-        .select("_id userId title hairstyleName shareToken sharedAt createdAt")
-        .sort({ sharedAt: -1, createdAt: -1 })
-        .limit(40)
-        .lean(),
+      isCsv
+        ? Promise.resolve([])
+        : BarberCard.find({ isPublicShared: true, shareToken: { $exists: true, $ne: null } })
+            .select("_id userId title hairstyleName shareToken sharedAt createdAt")
+            .sort({ sharedAt: -1, createdAt: -1 })
+            .limit(40)
+            .lean(),
     ]);
 
     const userIds = users.map((u) => u._id);
@@ -84,7 +97,49 @@ export async function GET(req: Request) {
     const analysisMap = new Map(analysisCounts.map((r) => [r._id.toString(), r.count]));
     const cardMap = new Map(cardCounts.map((r) => [r._id.toString(), r.count]));
 
-    // Privacy-safe owner email lookup for active public QR cards (zero private photos)
+    const mappedUsers = users.map((u) => ({
+      id: u._id.toString(),
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      status: u.status ?? "active",
+      analysisCount: analysisMap.get(u._id.toString()) ?? 0,
+      barberCardCount: cardMap.get(u._id.toString()) ?? 0,
+      createdAt: u.createdAt,
+    }));
+
+    if (sortBy === "analyses") {
+      mappedUsers.sort((a, b) => b.analysisCount - a.analysisCount);
+    }
+
+    if (isCsv) {
+      const header = ["id", "name", "email", "role", "status", "analysisCount", "barberCardCount", "createdAt"];
+      const rows = [
+        header.join(","),
+        ...mappedUsers.map((u) =>
+          [
+            u.id,
+            u.name,
+            u.email,
+            u.role,
+            u.status,
+            u.analysisCount,
+            u.barberCardCount,
+            new Date(u.createdAt).toISOString(),
+          ]
+            .map(escapeCsvCell)
+            .join(",")
+        ),
+      ];
+      return new NextResponse(rows.join("\n"), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="stylesense-users-${new Date().toISOString().slice(0, 10)}.csv"`,
+        },
+      });
+    }
+
     const qrOwnerIds = Array.from(new Set(publicQrCards.map((c) => c.userId.toString())));
     const qrOwners =
       qrOwnerIds.length > 0
@@ -97,16 +152,7 @@ export async function GET(req: Request) {
       limit,
       total,
       totalPages: Math.max(1, Math.ceil(total / limit)),
-      users: users.map((u) => ({
-        id: u._id.toString(),
-        name: u.name,
-        email: u.email,
-        role: u.role,
-        status: u.status ?? "active",
-        analysisCount: analysisMap.get(u._id.toString()) ?? 0,
-        barberCardCount: cardMap.get(u._id.toString()) ?? 0,
-        createdAt: u.createdAt,
-      })),
+      users: mappedUsers,
       publicQrCards: publicQrCards.map((c) => {
         const owner = qrOwnerMap.get(c.userId.toString());
         return {
@@ -193,15 +239,21 @@ export async function PATCH(req: Request) {
       .select("_id name email role status createdAt")
       .lean();
 
+    const changesSummary = [
+      role ? `role: ${target.role} -> ${role}` : null,
+      status ? `status: ${target.status ?? "active"} -> ${status}` : null,
+    ]
+      .filter(Boolean)
+      .join("; ");
+
     await recordAdminAudit({
       actorId: gate.user!.id,
       actorEmail: gate.user!.email,
       action: "update_user_governance",
       targetType: "user",
       targetId: target._id.toString(),
-      summary: `Updated ${target.email}: ${Object.entries(updates)
-        .map(([k, v]) => `${k}=${v}`)
-        .join(", ")}`,
+      summary: `Updated ${target.email}: ${changesSummary}`,
+      changesSummary,
     });
 
     return NextResponse.json({

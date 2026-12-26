@@ -2,12 +2,16 @@ import { z } from "zod";
 import { connectDB, isDatabaseConfigured } from "@/lib/db";
 import { SystemConfig } from "@/models/SystemConfig";
 
+export type BannerSeverity = "info" | "warning" | "maintenance";
+
 export interface SystemConfigDTO {
   enableFluxTryOn: boolean;
   enableAssistant: boolean;
   enableCelebrityLookbook: boolean;
   enablePublicQrSharing: boolean;
+  allowNewRegistrations: boolean;
   maintenanceBannerEnabled: boolean;
+  maintenanceBannerSeverity: BannerSeverity;
   maintenanceBannerText: string;
   tryOnDailyQuota: number;
   assistantDailyQuota: number;
@@ -20,7 +24,9 @@ export const DEFAULT_SYSTEM_CONFIG: SystemConfigDTO = {
   enableAssistant: true,
   enableCelebrityLookbook: true,
   enablePublicQrSharing: true,
+  allowNewRegistrations: true,
   maintenanceBannerEnabled: false,
+  maintenanceBannerSeverity: "info",
   maintenanceBannerText: "",
   tryOnDailyQuota: Math.min(50, Math.max(1, Number(process.env.DAILY_EXPERIMENTAL_TRYON_LIMIT) || 5)),
   assistantDailyQuota: Math.min(200, Math.max(5, Number(process.env.DAILY_ASSISTANT_MESSAGE_LIMIT) || 30)),
@@ -34,8 +40,14 @@ export const SystemConfigPatchSchema = z
     enableAssistant: z.boolean().optional(),
     enableCelebrityLookbook: z.boolean().optional(),
     enablePublicQrSharing: z.boolean().optional(),
+    allowNewRegistrations: z.boolean().optional(),
     maintenanceBannerEnabled: z.boolean().optional(),
-    maintenanceBannerText: z.string().trim().max(280, "Banner text must be 280 characters or fewer.").optional(),
+    maintenanceBannerSeverity: z.enum(["info", "warning", "maintenance"]).optional(),
+    maintenanceBannerText: z
+      .string()
+      .trim()
+      .max(280, "Banner text must be 280 characters or fewer.")
+      .optional(),
     tryOnDailyQuota: z
       .number()
       .int("Try-on daily quota must be a whole number.")
@@ -48,6 +60,7 @@ export const SystemConfigPatchSchema = z
       .min(5, "Assistant daily quota must be between 5 and 200.")
       .max(200, "Assistant daily quota must be between 5 and 200.")
       .optional(),
+    resetDefaults: z.boolean().optional(),
   })
   .strict();
 
@@ -58,6 +71,31 @@ const CACHE_TTL_MS = 20_000;
 
 export function invalidateSystemConfigCache() {
   cachedConfig = null;
+}
+
+function docToDto(
+  doc: (Partial<Omit<SystemConfigDTO, "updatedAt">> & { updatedAt?: Date | string | null }) | null
+): SystemConfigDTO {
+  return {
+    enableFluxTryOn: doc?.enableFluxTryOn ?? DEFAULT_SYSTEM_CONFIG.enableFluxTryOn,
+    enableAssistant: doc?.enableAssistant ?? DEFAULT_SYSTEM_CONFIG.enableAssistant,
+    enableCelebrityLookbook:
+      doc?.enableCelebrityLookbook ?? DEFAULT_SYSTEM_CONFIG.enableCelebrityLookbook,
+    enablePublicQrSharing:
+      doc?.enablePublicQrSharing ?? DEFAULT_SYSTEM_CONFIG.enablePublicQrSharing,
+    allowNewRegistrations:
+      doc?.allowNewRegistrations ?? DEFAULT_SYSTEM_CONFIG.allowNewRegistrations,
+    maintenanceBannerEnabled:
+      doc?.maintenanceBannerEnabled ?? DEFAULT_SYSTEM_CONFIG.maintenanceBannerEnabled,
+    maintenanceBannerSeverity:
+      doc?.maintenanceBannerSeverity ?? DEFAULT_SYSTEM_CONFIG.maintenanceBannerSeverity,
+    maintenanceBannerText:
+      doc?.maintenanceBannerText ?? DEFAULT_SYSTEM_CONFIG.maintenanceBannerText,
+    tryOnDailyQuota: doc?.tryOnDailyQuota ?? DEFAULT_SYSTEM_CONFIG.tryOnDailyQuota,
+    assistantDailyQuota: doc?.assistantDailyQuota ?? DEFAULT_SYSTEM_CONFIG.assistantDailyQuota,
+    updatedByEmail: doc?.updatedByEmail ?? null,
+    updatedAt: doc?.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
+  };
 }
 
 export async function getSystemConfig(options?: { bypassCache?: boolean }): Promise<SystemConfigDTO> {
@@ -81,23 +119,7 @@ export async function getSystemConfig(options?: { bypassCache?: boolean }): Prom
       ).lean();
     }
 
-    const dto: SystemConfigDTO = {
-      enableFluxTryOn: doc?.enableFluxTryOn ?? DEFAULT_SYSTEM_CONFIG.enableFluxTryOn,
-      enableAssistant: doc?.enableAssistant ?? DEFAULT_SYSTEM_CONFIG.enableAssistant,
-      enableCelebrityLookbook:
-        doc?.enableCelebrityLookbook ?? DEFAULT_SYSTEM_CONFIG.enableCelebrityLookbook,
-      enablePublicQrSharing:
-        doc?.enablePublicQrSharing ?? DEFAULT_SYSTEM_CONFIG.enablePublicQrSharing,
-      maintenanceBannerEnabled:
-        doc?.maintenanceBannerEnabled ?? DEFAULT_SYSTEM_CONFIG.maintenanceBannerEnabled,
-      maintenanceBannerText:
-        doc?.maintenanceBannerText ?? DEFAULT_SYSTEM_CONFIG.maintenanceBannerText,
-      tryOnDailyQuota: doc?.tryOnDailyQuota ?? DEFAULT_SYSTEM_CONFIG.tryOnDailyQuota,
-      assistantDailyQuota: doc?.assistantDailyQuota ?? DEFAULT_SYSTEM_CONFIG.assistantDailyQuota,
-      updatedByEmail: doc?.updatedByEmail ?? null,
-      updatedAt: doc?.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
-    };
-
+    const dto = docToDto(doc);
     cachedConfig = { value: dto, expiresAt: now + CACHE_TTL_MS };
     return dto;
   } catch {
@@ -110,32 +132,35 @@ export async function updateSystemConfig(
   actorEmail: string
 ): Promise<SystemConfigDTO> {
   await connectDB();
+  const { resetDefaults, ...fields } = patch;
+  const setPayload = resetDefaults
+    ? {
+        enableFluxTryOn: DEFAULT_SYSTEM_CONFIG.enableFluxTryOn,
+        enableAssistant: DEFAULT_SYSTEM_CONFIG.enableAssistant,
+        enableCelebrityLookbook: DEFAULT_SYSTEM_CONFIG.enableCelebrityLookbook,
+        enablePublicQrSharing: DEFAULT_SYSTEM_CONFIG.enablePublicQrSharing,
+        allowNewRegistrations: DEFAULT_SYSTEM_CONFIG.allowNewRegistrations,
+        maintenanceBannerEnabled: DEFAULT_SYSTEM_CONFIG.maintenanceBannerEnabled,
+        maintenanceBannerSeverity: DEFAULT_SYSTEM_CONFIG.maintenanceBannerSeverity,
+        maintenanceBannerText: DEFAULT_SYSTEM_CONFIG.maintenanceBannerText,
+        tryOnDailyQuota: DEFAULT_SYSTEM_CONFIG.tryOnDailyQuota,
+        assistantDailyQuota: DEFAULT_SYSTEM_CONFIG.assistantDailyQuota,
+        updatedByEmail: actorEmail.toLowerCase(),
+      }
+    : {
+        ...fields,
+        updatedByEmail: actorEmail.toLowerCase(),
+      };
+
   const doc = await SystemConfig.findOneAndUpdate(
     { key: "default" },
     {
-      $set: {
-        ...patch,
-        updatedByEmail: actorEmail.toLowerCase(),
-      },
+      $set: setPayload,
       $setOnInsert: { key: "default" },
     },
     { upsert: true, new: true, runValidators: true }
   ).lean();
 
   invalidateSystemConfigCache();
-
-  return {
-    enableFluxTryOn: doc?.enableFluxTryOn ?? DEFAULT_SYSTEM_CONFIG.enableFluxTryOn,
-    enableAssistant: doc?.enableAssistant ?? DEFAULT_SYSTEM_CONFIG.enableAssistant,
-    enableCelebrityLookbook:
-      doc?.enableCelebrityLookbook ?? DEFAULT_SYSTEM_CONFIG.enableCelebrityLookbook,
-    enablePublicQrSharing: doc?.enablePublicQrSharing ?? DEFAULT_SYSTEM_CONFIG.enablePublicQrSharing,
-    maintenanceBannerEnabled:
-      doc?.maintenanceBannerEnabled ?? DEFAULT_SYSTEM_CONFIG.maintenanceBannerEnabled,
-    maintenanceBannerText: doc?.maintenanceBannerText ?? DEFAULT_SYSTEM_CONFIG.maintenanceBannerText,
-    tryOnDailyQuota: doc?.tryOnDailyQuota ?? DEFAULT_SYSTEM_CONFIG.tryOnDailyQuota,
-    assistantDailyQuota: doc?.assistantDailyQuota ?? DEFAULT_SYSTEM_CONFIG.assistantDailyQuota,
-    updatedByEmail: doc?.updatedByEmail ?? actorEmail.toLowerCase(),
-    updatedAt: doc?.updatedAt ? new Date(doc.updatedAt).toISOString() : new Date().toISOString(),
-  };
+  return docToDto(doc);
 }

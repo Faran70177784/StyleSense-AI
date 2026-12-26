@@ -5,6 +5,7 @@ import { User } from "@/models/User";
 import { UserPreference } from "@/models/UserPreference";
 import { RegisterSchema } from "@/lib/validators";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
+import { getSystemConfig } from "@/lib/system-config";
 
 export async function POST(req: Request) {
   try {
@@ -16,6 +17,17 @@ export async function POST(req: Request) {
     }
 
     await connectDB();
+
+    const sysConfig = await getSystemConfig();
+    if (!sysConfig.allowNewRegistrations) {
+      return NextResponse.json(
+        {
+          error: "New account registrations are temporarily paused by the administrator.",
+          code: "REGISTRATIONS_DISABLED",
+        },
+        { status: 403 }
+      );
+    }
 
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const limit = await checkPersistentRateLimit(`register:${ip}`, 10, 15 * 60 * 1000);

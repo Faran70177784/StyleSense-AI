@@ -86,23 +86,27 @@ async function run() {
   assert.equal(activeAdmin.user?.role, "admin");
   console.log("  PASS [1] RBAC requireAdmin enforces 401 (unauth), 403 (user/suspended), and allows active admin");
 
-  // 2. SystemConfig Zod bounds & strict schema validation
+  // 2. SystemConfig Zod bounds, allowNewRegistrations, severity & strict schema validation
   assert.ok(
     SystemConfigPatchSchema.safeParse({
       enableFluxTryOn: true,
       enableAssistant: true,
+      allowNewRegistrations: false,
       tryOnDailyQuota: 10,
       assistantDailyQuota: 50,
-      maintenanceBannerEnabled: false,
+      maintenanceBannerEnabled: true,
+      maintenanceBannerSeverity: "warning",
       maintenanceBannerText: "Scheduled maintenance window.",
     }).success
   );
+  assert.ok(SystemConfigPatchSchema.safeParse({ resetDefaults: true }).success);
+  assert.ok(!SystemConfigPatchSchema.safeParse({ maintenanceBannerSeverity: "critical" }).success);
   assert.ok(!SystemConfigPatchSchema.safeParse({ tryOnDailyQuota: 0 }).success);
   assert.ok(!SystemConfigPatchSchema.safeParse({ tryOnDailyQuota: 51 }).success);
   assert.ok(!SystemConfigPatchSchema.safeParse({ assistantDailyQuota: 4 }).success);
   assert.ok(!SystemConfigPatchSchema.safeParse({ assistantDailyQuota: 201 }).success);
   assert.ok(!SystemConfigPatchSchema.safeParse({ unknownField: true }).success);
-  console.log("  PASS [2] SystemConfig Zod schema enforces quota bounds (1-50, 5-200) & rejects unknown fields");
+  console.log("  PASS [2] SystemConfig Zod schema enforces quota bounds, allowNewRegistrations, banner severity & resetDefaults");
 
   // 3. Self-demotion, self-suspension & last-admin lock protection
   const selfDemote = validateAdminUserGovernanceChange({
@@ -172,7 +176,7 @@ async function run() {
     }
   };
   walk(adminApiDir);
-  assert.ok(routeFiles.length >= 7, `Expected >= 7 admin route files, got ${routeFiles.length}`);
+  assert.ok(routeFiles.length >= 11, `Expected >= 11 admin route files, got ${routeFiles.length}`);
   for (const rf of routeFiles) {
     const src = fs.readFileSync(rf, "utf8");
     assert.ok(src.includes("requireAdmin("), `Admin route missing requireAdmin(): ${rf}`);
@@ -181,8 +185,16 @@ async function run() {
     if (reqJsonIdx !== -1) {
       assert.ok(reqAdminIdx < reqJsonIdx, `Auth-before-JSON violated in ${rf}`);
     }
+    // Verify no admin route ever selects or exports passwordHash
+    assert.equal(src.includes("passwordHash"), false, `passwordHash reference detected in admin route: ${rf}`);
   }
-  console.log(`  PASS [5] All ${routeFiles.length} /api/admin/** routes enforce requireAdmin() before req.json()`);
+  console.log(`  PASS [5] All ${routeFiles.length} /api/admin/** routes enforce requireAdmin() before req.json() and never expose passwordHash`);
+
+  // 6. Verify allowNewRegistrations guard is enforced in POST /api/auth/register
+  const registerSrc = fs.readFileSync(path.join(process.cwd(), "app", "api", "auth", "register", "route.ts"), "utf8");
+  assert.ok(registerSrc.includes("allowNewRegistrations"), "Missing allowNewRegistrations check in register route");
+  assert.ok(registerSrc.includes("REGISTRATIONS_DISABLED"), "Missing REGISTRATIONS_DISABLED code in register route");
+  console.log("  PASS [6] Registration route enforces SystemConfig.allowNewRegistrations guard (403 REGISTRATIONS_DISABLED)");
 
   console.log("\nALL ADMIN RBAC, GOVERNANCE & CONFIG TESTS PASSED!");
 }
