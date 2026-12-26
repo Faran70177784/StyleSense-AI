@@ -22,7 +22,7 @@ import {
   type SalonCity,
   type SalonPriceTier,
   type SalonStatus,
-} from "@/models/SalonPartner";
+} from "@/lib/salon-constants";
 
 interface AdminSalonRow {
   id: string;

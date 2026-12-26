@@ -24,7 +24,7 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { PublicFooter } from "@/components/layout/PublicFooter";
 import { PublicHeader } from "@/components/layout/PublicHeader";
-import { SALON_CITIES, type SalonBookingType, type SalonCategory, type SalonCity, type SalonPriceTier } from "@/models/SalonPartner";
+import { SALON_CITIES, type SalonBookingType, type SalonCategory, type SalonCity, type SalonPriceTier } from "@/lib/salon-constants";
 
 interface SalonItem {
   id: string;

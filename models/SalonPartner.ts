@@ -1,20 +1,21 @@
 import mongoose, { Schema, type Document, type Model } from "mongoose";
+import {
+  SALON_CITIES,
+  type SalonBookingType,
+  type SalonCategory,
+  type SalonCity,
+  type SalonPriceTier,
+  type SalonStatus,
+} from "@/lib/salon-constants";
 
-export const SALON_CITIES = [
-  "Lahore",
-  "Islamabad",
-  "Rawalpindi",
-  "Karachi",
-  "Faisalabad",
-  "Multan",
-  "Nationwide",
-] as const;
-
-export type SalonCity = (typeof SALON_CITIES)[number];
-export type SalonCategory = "mens" | "womens" | "unisex";
-export type SalonBookingType = "direct_web" | "whatsapp" | "platform_marketplace";
-export type SalonPriceTier = "budget" | "mid" | "luxury";
-export type SalonStatus = "approved" | "pending" | "archived";
+export {
+  SALON_CITIES,
+  type SalonBookingType,
+  type SalonCategory,
+  type SalonCity,
+  type SalonPriceTier,
+  type SalonStatus,
+};
 
 export interface ISalonPartner extends Document {
   slug: string;
