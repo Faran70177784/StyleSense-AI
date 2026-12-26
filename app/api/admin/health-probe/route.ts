@@ -13,6 +13,7 @@ import {
   BarberCard,
   CelebrityLook,
   RateLimit,
+  SalonPartner,
   Style,
   TryOnJob,
   User,
@@ -53,6 +54,7 @@ async function runLiveDiagnostics() {
     cardsCount,
     stylesCount,
     celebsCount,
+    salonsCount,
     auditCount,
     activeBuckets,
     sysConfig,
@@ -64,6 +66,7 @@ async function runLiveDiagnostics() {
     BarberCard.countDocuments({}),
     Style.countDocuments({}),
     CelebrityLook.countDocuments({}),
+    SalonPartner.countDocuments({}),
     AdminAuditLog.countDocuments({}),
     RateLimit.find({ expiresAt: { $gt: now } })
       .sort({ count: -1, expiresAt: -1 })
@@ -91,6 +94,7 @@ async function runLiveDiagnostics() {
           barberCards: cardsCount,
           styles: stylesCount,
           celebrities: celebsCount,
+          salonPartners: salonsCount,
           auditLogs: auditCount,
         },
       },

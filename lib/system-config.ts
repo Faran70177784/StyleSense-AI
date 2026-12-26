@@ -9,6 +9,7 @@ export interface SystemConfigDTO {
   enableAssistant: boolean;
   enableCelebrityLookbook: boolean;
   enablePublicQrSharing: boolean;
+  enableSalonDirectory: boolean;
   allowNewRegistrations: boolean;
   maintenanceBannerEnabled: boolean;
   maintenanceBannerSeverity: BannerSeverity;
@@ -24,6 +25,7 @@ export const DEFAULT_SYSTEM_CONFIG: SystemConfigDTO = {
   enableAssistant: true,
   enableCelebrityLookbook: true,
   enablePublicQrSharing: true,
+  enableSalonDirectory: true,
   allowNewRegistrations: true,
   maintenanceBannerEnabled: false,
   maintenanceBannerSeverity: "info",
@@ -40,6 +42,7 @@ export const SystemConfigPatchSchema = z
     enableAssistant: z.boolean().optional(),
     enableCelebrityLookbook: z.boolean().optional(),
     enablePublicQrSharing: z.boolean().optional(),
+    enableSalonDirectory: z.boolean().optional(),
     allowNewRegistrations: z.boolean().optional(),
     maintenanceBannerEnabled: z.boolean().optional(),
     maintenanceBannerSeverity: z.enum(["info", "warning", "maintenance"]).optional(),
@@ -83,6 +86,8 @@ function docToDto(
       doc?.enableCelebrityLookbook ?? DEFAULT_SYSTEM_CONFIG.enableCelebrityLookbook,
     enablePublicQrSharing:
       doc?.enablePublicQrSharing ?? DEFAULT_SYSTEM_CONFIG.enablePublicQrSharing,
+    enableSalonDirectory:
+      doc?.enableSalonDirectory ?? DEFAULT_SYSTEM_CONFIG.enableSalonDirectory,
     allowNewRegistrations:
       doc?.allowNewRegistrations ?? DEFAULT_SYSTEM_CONFIG.allowNewRegistrations,
     maintenanceBannerEnabled:
@@ -139,6 +144,7 @@ export async function updateSystemConfig(
         enableAssistant: DEFAULT_SYSTEM_CONFIG.enableAssistant,
         enableCelebrityLookbook: DEFAULT_SYSTEM_CONFIG.enableCelebrityLookbook,
         enablePublicQrSharing: DEFAULT_SYSTEM_CONFIG.enablePublicQrSharing,
+        enableSalonDirectory: DEFAULT_SYSTEM_CONFIG.enableSalonDirectory,
         allowNewRegistrations: DEFAULT_SYSTEM_CONFIG.allowNewRegistrations,
         maintenanceBannerEnabled: DEFAULT_SYSTEM_CONFIG.maintenanceBannerEnabled,
         maintenanceBannerSeverity: DEFAULT_SYSTEM_CONFIG.maintenanceBannerSeverity,

@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/ui/ThemeToggle";
 const PUBLIC_LINKS = [
   { href: "/catalogue/hairstyles", label: "Hairstyle Catalogue" },
   { href: "/catalogue/beards", label: "Beard Catalogue" },
+  { href: "/salons", label: "Book a Salon (PK)" },
   { href: "/about", label: "About" },
   { href: "/privacy", label: "Privacy" },
 ];

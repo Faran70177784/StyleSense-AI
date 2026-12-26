@@ -16,6 +16,7 @@ async function run() {
     "/register",
     "/catalogue/hairstyles",
     "/catalogue/beards",
+    "/salons",
     "/manifest.webmanifest",
   ];
   for (const route of publicRoutes) {
@@ -87,6 +88,8 @@ async function run() {
     { method: "PATCH", path: "/api/admin/config" },
     { method: "GET", path: "/api/admin/styles" },
     { method: "GET", path: "/api/admin/celebrities" },
+    { method: "GET", path: "/api/admin/salons" },
+    { method: "POST", path: "/api/admin/salons/verify-links" },
     { method: "GET", path: "/api/admin/users" },
     { method: "GET", path: "/api/admin/barber-cards" },
     { method: "GET", path: "/api/admin/audit" },
@@ -184,6 +187,16 @@ async function run() {
     `Expected >= 18 celebrities from GET /api/celebrities, got ${celebData.celebrities?.length}`
   );
   console.log(`  PASS  GET /api/celebrities -> 200 (${celebData.celebrities.length} curated looks)`);
+
+  // 8. Pakistan Salon Directory API returns >= 14 verified salons
+  const salonRes = await fetch(`${BASE}/api/salons`);
+  assert.equal(salonRes.status, 200, `Expected 200 for GET /api/salons, got ${salonRes.status}`);
+  const salonData = await salonRes.json();
+  assert.ok(
+    Array.isArray(salonData.salons) && salonData.salons.length >= 14,
+    `Expected >= 14 Pakistan salons from GET /api/salons, got ${salonData.salons?.length}`
+  );
+  console.log(`  PASS  GET /api/salons -> 200 (${salonData.salons.length} verified Pakistan salons)`);
 
   console.log("\nAll HTTP integration smoke tests passed!");
 }

@@ -6,7 +6,8 @@ export type AdminAuditTargetType =
   | "style"
   | "celebrity"
   | "barber_card"
-  | "rate_limit";
+  | "rate_limit"
+  | "salon";
 
 export interface IAdminAuditLog extends Document {
   actorId?: Types.ObjectId;
@@ -27,7 +28,7 @@ const AdminAuditLogSchema = new Schema<IAdminAuditLog>(
     action: { type: String, required: true, trim: true, maxlength: 80 },
     targetType: {
       type: String,
-      enum: ["system_config", "user", "style", "celebrity", "barber_card", "rate_limit"],
+      enum: ["system_config", "user", "style", "celebrity", "barber_card", "rate_limit", "salon"],
       required: true,
     },
     targetId: { type: String, required: true, trim: true, maxlength: 120 },

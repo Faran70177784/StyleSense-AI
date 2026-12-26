@@ -6,6 +6,7 @@ import { getSystemConfig } from "@/lib/system-config";
 import { isCloudinaryConfigured } from "@/lib/cloudinary";
 import { getTryOnCapabilities } from "@/lib/tryon-provider";
 import { ensureCelebritiesSeeded } from "@/lib/celebrity-service";
+import { ensureSalonsSeeded } from "@/lib/salons-seed";
 import {
   AdminAuditLog,
   AnalysisSession,
@@ -13,6 +14,7 @@ import {
   BarberCard,
   CelebrityLook,
   Feedback,
+  SalonPartner,
   Style,
   TryOnJob,
   User,
@@ -64,6 +66,7 @@ export async function GET(req: Request) {
     const dbLatencyMs = Date.now() - dbStart;
 
     await ensureCelebritiesSeeded().catch(() => {});
+    await ensureSalonsSeeded().catch(() => {});
 
     const trendStart = new Date(Date.now() - Math.min(days, 30) * 86_400_000);
 
@@ -99,6 +102,9 @@ export async function GET(req: Request) {
       dailySignupsAgg,
       recentEvents,
       sysConfig,
+      salonApprovedCount,
+      salonPendingCount,
+      salonClicksAgg,
     ] = await Promise.all([
       User.countDocuments({}),
       User.countDocuments(dateFilter),
@@ -152,6 +158,11 @@ export async function GET(req: Request) {
         .select("_id actorEmail action targetType targetId summary createdAt")
         .lean(),
       getSystemConfig({ bypassCache: true }),
+      SalonPartner.countDocuments({ status: "approved" }),
+      SalonPartner.countDocuments({ status: "pending" }),
+      SalonPartner.aggregate<{ totalClicks: number }>([
+        { $group: { _id: null, totalClicks: { $sum: "$outboundClicks" } } },
+      ]),
     ]);
 
     const accuracySatisfactionPct =
@@ -206,6 +217,9 @@ export async function GET(req: Request) {
         totalCelebrities,
         activeCelebrities,
         auditLogCount,
+        approvedSalons: salonApprovedCount,
+        pendingSalonApplications: salonPendingCount,
+        salonOutboundClicks: salonClicksAgg[0]?.totalClicks ?? 0,
       },
       charts: {
         usageTrend,

@@ -18,6 +18,7 @@ import {
   Search,
   ShieldCheck,
   Star,
+  MapPin,
 } from "lucide-react";
 import { StylistDrawer } from "@/components/assistant/StylistDrawer";
 import { CommandPalette } from "@/components/ui/CommandPalette";
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { href: "/assistant", label: "AI Stylist", icon: MessageSquareText },
   { href: "/routine", label: "Routine", icon: CalendarCheck2 },
   { href: "/catalogue/hairstyles", label: "Catalogue", icon: Scissors },
+  { href: "/salons", label: "Book a Salon (PK)", icon: MapPin },
   { href: "/saved", label: "Saved", icon: Bookmark },
   { href: "/history", label: "History", icon: History },
   { href: "/settings", label: "Settings", icon: Settings },

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
+  MapPin,
   MessageSquareText,
   QrCode,
   Scissors,
@@ -44,6 +45,9 @@ interface OverviewPayload {
     totalCelebrities: number;
     activeCelebrities: number;
     auditLogCount: number;
+    approvedSalons?: number;
+    pendingSalonApplications?: number;
+    salonOutboundClicks?: number;
   };
   charts: {
     usageTrend: Array<{ date: string; analyses: number; tryOns: number; signups: number }>;
@@ -180,6 +184,13 @@ export default function AdminOverviewPage() {
       delta: `${kpis.activeStyles}/${kpis.totalStyles} Styles · ${kpis.activeCelebrities}/${kpis.totalCelebrities} Celebs`,
       sub: "Curated CMS inventory",
       icon: Scissors,
+    },
+    {
+      label: "Pakistan Salons & Clicks",
+      value: `${kpis.approvedSalons ?? 0}`,
+      delta: `${kpis.salonOutboundClicks ?? 0} clicks · ${kpis.pendingSalonApplications ?? 0} pending`,
+      sub: "Verified PK booking partners",
+      icon: MapPin,
     },
   ];
 

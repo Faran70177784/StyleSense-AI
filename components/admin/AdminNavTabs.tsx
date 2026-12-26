@@ -7,6 +7,7 @@ import {
   Activity,
   FileClock,
   HeartPulse,
+  MapPin,
   QrCode,
   RefreshCw,
   Scissors,
@@ -21,6 +22,7 @@ const ADMIN_TABS = [
   { href: "/admin/health", label: "AI & System Health", icon: HeartPulse, exact: false },
   { href: "/admin/users", label: "Users & Access", icon: Users, exact: false },
   { href: "/admin/catalogue", label: "Catalogue & CMS", icon: Scissors, exact: false },
+  { href: "/admin/salons", label: "Pakistan Salons", icon: MapPin, exact: false },
   { href: "/admin/moderation", label: "QR Moderation", icon: QrCode, exact: false },
   { href: "/admin/config", label: "Config & Flags", icon: Sliders, exact: false },
   { href: "/admin/audit", label: "Audit & Exports", icon: FileClock, exact: false },
@@ -54,7 +56,7 @@ export function AdminNavTabs({ adminEmail }: { adminEmail: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B69A70]/45 bg-[#B69A70]/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E5CFA9]">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Enterprise Command Center · v4.4
+              Enterprise Command Center · v4.5
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
