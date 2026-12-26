@@ -5,7 +5,8 @@ export type AdminAuditTargetType =
   | "user"
   | "style"
   | "celebrity"
-  | "barber_card";
+  | "barber_card"
+  | "rate_limit";
 
 export interface IAdminAuditLog extends Document {
   actorId?: Types.ObjectId;
@@ -14,6 +15,8 @@ export interface IAdminAuditLog extends Document {
   targetType: AdminAuditTargetType;
   targetId: string;
   summary: string;
+  changesSummary?: string;
+  metadata?: Record<string, unknown>;
   createdAt: Date;
 }
 
@@ -24,11 +27,13 @@ const AdminAuditLogSchema = new Schema<IAdminAuditLog>(
     action: { type: String, required: true, trim: true, maxlength: 80 },
     targetType: {
       type: String,
-      enum: ["system_config", "user", "style", "celebrity", "barber_card"],
+      enum: ["system_config", "user", "style", "celebrity", "barber_card", "rate_limit"],
       required: true,
     },
     targetId: { type: String, required: true, trim: true, maxlength: 120 },
     summary: { type: String, required: true, trim: true, maxlength: 400 },
+    changesSummary: { type: String, trim: true, maxlength: 600 },
+    metadata: { type: Schema.Types.Mixed },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

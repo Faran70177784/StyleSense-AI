@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { buildAdminAuditFilter } from "@/lib/admin-audit";
 import { connectDB } from "@/lib/db";
 import { AdminAuditLog } from "@/models/AdminAuditLog";
 
@@ -14,27 +15,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
     const limit = Math.min(100, Math.max(10, Number(searchParams.get("limit")) || 30));
-    const targetType = (searchParams.get("targetType") || "").trim();
-    const search = (searchParams.get("search") || "").trim();
-
-    const filter: Record<string, unknown> = {};
-    if (
-      targetType === "system_config" ||
-      targetType === "user" ||
-      targetType === "style" ||
-      targetType === "celebrity" ||
-      targetType === "barber_card"
-    ) {
-      filter.targetType = targetType;
-    }
-    if (search) {
-      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      filter.$or = [
-        { actorEmail: { $regex: escaped, $options: "i" } },
-        { action: { $regex: escaped, $options: "i" } },
-        { summary: { $regex: escaped, $options: "i" } },
-      ];
-    }
+    const filter = buildAdminAuditFilter(searchParams);
 
     const [total, logs] = await Promise.all([
       AdminAuditLog.countDocuments(filter),
@@ -57,6 +38,7 @@ export async function GET(req: Request) {
         targetType: l.targetType,
         targetId: l.targetId,
         summary: l.summary,
+        changesSummary: l.changesSummary ?? null,
         createdAt: l.createdAt,
       })),
     });
