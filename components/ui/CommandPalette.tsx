@@ -10,6 +10,7 @@ import {
   Camera,
   History,
   LayoutDashboard,
+  MapPin,
   MessageSquareText,
   Scissors,
   Search,
@@ -124,6 +125,13 @@ export function CommandPalette({
         hint: "/catalogue/beards",
         href: "/catalogue/beards",
         icon: Scissors,
+      },
+      {
+        id: "salons",
+        label: "Book a Salon in Pakistan (PK Directory)",
+        hint: "/salons",
+        href: "/salons",
+        icon: MapPin,
       },
       {
         id: "saved",

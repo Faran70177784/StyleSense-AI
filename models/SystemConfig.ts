@@ -6,6 +6,7 @@ export interface ISystemConfig extends Document {
   enableAssistant: boolean;
   enableCelebrityLookbook: boolean;
   enablePublicQrSharing: boolean;
+  enableSalonDirectory: boolean;
   allowNewRegistrations: boolean;
   maintenanceBannerEnabled: boolean;
   maintenanceBannerSeverity: "info" | "warning" | "maintenance";
@@ -24,6 +25,7 @@ const SystemConfigSchema = new Schema<ISystemConfig>(
     enableAssistant: { type: Boolean, default: true },
     enableCelebrityLookbook: { type: Boolean, default: true },
     enablePublicQrSharing: { type: Boolean, default: true },
+    enableSalonDirectory: { type: Boolean, default: true },
     allowNewRegistrations: { type: Boolean, default: true },
     maintenanceBannerEnabled: { type: Boolean, default: false },
     maintenanceBannerSeverity: {

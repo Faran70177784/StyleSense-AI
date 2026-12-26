@@ -106,6 +106,7 @@ export default function AdminConfigPage() {
       | "enableAssistant"
       | "enableCelebrityLookbook"
       | "enablePublicQrSharing"
+      | "enableSalonDirectory"
       | "allowNewRegistrations"
       | "maintenanceBannerEnabled"
     >;
@@ -131,6 +132,11 @@ export default function AdminConfigPage() {
       key: "enablePublicQrSharing",
       label: "Public Zero-PII QR Barber Cards",
       desc: "Allow users to generate public revocable /card/[shareToken] QR links.",
+    },
+    {
+      key: "enableSalonDirectory",
+      label: "Pakistan Online Salon Directory",
+      desc: "Enable the /salons directory and direct Barber Blueprint booking bridge.",
     },
     {
       key: "allowNewRegistrations",

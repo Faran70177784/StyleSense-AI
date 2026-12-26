@@ -2127,6 +2127,13 @@ export default function VirtualTryOnPage() {
               </div>
             )}
 
+            <Link
+              href={`/salons?category=${selectedHairstyle?.category === "women_hair" ? "womens" : "mens"}`}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-[#B69A70]/55 bg-[#B69A70]/15 px-4 py-2.5 text-xs font-semibold text-[#20211F] transition hover:bg-[#B69A70]/25"
+            >
+              Book This Look at a Pakistan Salon →
+            </Link>
+
             <p className="text-[11px] leading-relaxed text-[#5F5E57]">
               <strong className="text-[#20211F]">Disclaimer:</strong> Preview for visualization only;
               actual results depend on natural hair density, texture, and growth patterns.

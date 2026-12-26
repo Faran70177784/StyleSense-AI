@@ -32,3 +32,13 @@ export {
   type IAdminAuditLog,
   type AdminAuditTargetType,
 } from "./AdminAuditLog";
+export {
+  SalonPartner,
+  SALON_CITIES,
+  type ISalonPartner,
+  type SalonCity,
+  type SalonCategory,
+  type SalonBookingType,
+  type SalonPriceTier,
+  type SalonStatus,
+} from "./SalonPartner";

@@ -21,6 +21,7 @@ const TARGET_FILTERS = [
   { value: "style", label: "Styles" },
   { value: "celebrity", label: "Celebrities" },
   { value: "barber_card", label: "QR Barber Cards" },
+  { value: "salon", label: "Pakistan Salons" },
   { value: "rate_limit", label: "Rate Limits" },
 ];
 

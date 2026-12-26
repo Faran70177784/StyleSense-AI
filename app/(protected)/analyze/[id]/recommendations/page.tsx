@@ -579,6 +579,12 @@ export default function RecommendationsPage() {
                       <Wand2 className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
                       Try-On Studio
                     </Link>
+                    <Link
+                      href={`/salons?category=${item.category === "women_hair" ? "womens" : "mens"}`}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#B69A70]/50 bg-[#B69A70]/10 px-3.5 py-1.5 text-xs font-semibold text-[#20211F] hover:bg-[#B69A70]/20"
+                    >
+                      Book at a Pakistan Salon →
+                    </Link>
                     <button
                       type="button"
                       onClick={() => toggleCompare(item.styleId)}

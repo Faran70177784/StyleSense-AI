@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { BookmarkPlus, Check, Copy, Link2, MessageSquareQuote, Printer, RefreshCw, Scissors, ShieldOff, X } from "lucide-react";
 import { QrCodeSvg } from "@/components/ui/QrCodeSvg";
@@ -471,6 +472,16 @@ export function BarberCardModal({
               <BookmarkPlus className="h-3.5 w-3.5 text-[#737A66]" aria-hidden="true" />
               {saving ? "Saving..." : "Save Card"}
             </button>
+            <Link
+              href={`/salons?${new URLSearchParams({
+                ...(cardId ? { cardId } : {}),
+                category: style.category === "women_hair" ? "womens" : "mens",
+              }).toString()}`}
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#737A66]/45 bg-[#737A66]/10 px-4 py-2 text-xs font-semibold text-[#20211F] transition-colors hover:bg-[#737A66]/20"
+            >
+              Book This Look at a Pakistan Salon →
+            </Link>
             <button
               type="button"
               onClick={() => window.print()}

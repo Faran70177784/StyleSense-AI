@@ -56,7 +56,8 @@ export function buildAdminAuditFilter(searchParams: URLSearchParams): Record<str
     targetType === "style" ||
     targetType === "celebrity" ||
     targetType === "barber_card" ||
-    targetType === "rate_limit"
+    targetType === "rate_limit" ||
+    targetType === "salon"
   ) {
     filter.targetType = targetType;
   }
